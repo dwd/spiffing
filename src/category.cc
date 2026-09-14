@@ -36,6 +36,17 @@ Category::Category(Tag & tag, std::string_view const & name, Lacv const & lacv, 
 : m_lacv(lacv), m_name(name), m_tag(tag), m_ordinal(ordinal) {
 }
 
+std::string Category::displayName(std::string const & langTag) const {
+  if (m_markings) {
+    auto m = m_markings->marking(langTag);
+    if (m) {
+      auto const & phrase = m->phrase(MarkingCode::pageBottom, m_name);
+      if (!phrase.empty()) return phrase;
+    }
+  }
+  return m_name;
+}
+
 void Category::excluded(Classification const & c) {
   auto ins = m_excludedClass.insert(c.lacv());
   if (!ins.second) {

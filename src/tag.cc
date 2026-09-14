@@ -34,6 +34,17 @@ Tag::Tag(TagSet & tagSet, TagType tagType, InformativeEncoding t7enc, std::strin
 : m_name{name}, m_tagType(tagType), m_t7enc(t7enc), m_tagSet(tagSet) {
 }
 
+std::string Tag::displayName(std::string const & langTag) const {
+  if (m_markings) {
+    auto m = m_markings->marking(langTag);
+    if (m) {
+      auto const & phrase = m->phrase(MarkingCode::pageBottom, m_name);
+      if (!phrase.empty()) return phrase;
+    }
+  }
+  return m_name;
+}
+
 std::vector<std::shared_ptr<Category>> Tag::categories() const {
   std::vector<std::shared_ptr<Category>> list;
   list.reserve(m_categories.size());

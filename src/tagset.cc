@@ -35,6 +35,17 @@ TagSet::TagSet(std::string_view const & id, std::string_view const & name)
 : m_id{id}, m_name{name} {
 }
 
+std::string TagSet::displayName(std::string const & langTag) const {
+	if (m_markings) {
+		auto m = m_markings->marking(langTag);
+		if (m) {
+			auto const & phrase = m->phrase(MarkingCode::pageBottom, m_name);
+			if (!phrase.empty()) return phrase;
+		}
+	}
+	return m_name;
+}
+
 std::vector<std::shared_ptr<Tag>> TagSet::tags() const {
 	std::vector<std::shared_ptr<Tag>> list;
 	list.reserve(m_tags.size());

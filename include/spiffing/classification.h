@@ -45,6 +45,10 @@ namespace Spiffing {
 		std::string const & name() const {
 			return m_name;
 		}
+		[[nodiscard]] std::string displayName(std::string const & langTag = "") const;
+		[[nodiscard]] std::string displayMarking(std::string const & langTag = "") const {
+			return displayName(langTag);
+		}
 		void addRequiredCategory(std::unique_ptr<CategoryGroup> && reqCats);
 		void compile(Spif const &);
 		[[nodiscard]] bool valid(Label const &) const;

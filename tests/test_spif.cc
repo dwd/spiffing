@@ -129,6 +129,24 @@ static const char * multi_locale_spif = R"(<SPIF xmlns="http://www.xmlspif.org/s
             </markingData>
         </securityClassification>
     </securityClassifications>
+    <securityCategoryTagSets>
+        <securityCategoryTagSet name="TagSet1" id="1.2.826.0.1.6726289.0.2.1">
+            <markingData xml:lang="fr-FR" phrase="Ensemble1">
+                <code>pageTopBottom</code>
+            </markingData>
+            <securityCategoryTag name="Tag1" tagType="permissive">
+                <markingData xml:lang="fr-FR" phrase="Balise1">
+                    <code>pageTopBottom</code>
+                </markingData>
+                <tagCategory name="Cat1" lacv="0">
+                    <markingData xml:lang="fr-FR" phrase="Categorie1">
+                        <code>pageTopBottom</code>
+                    </markingData>
+                </tagCategory>
+                <tagCategory name="Cat2" lacv="1"/>
+            </securityCategoryTag>
+        </securityCategoryTagSet>
+    </securityCategoryTagSets>
     <markingQualifier code="pageTopBottom">
         <qualifier xml:lang="de-DE" markingQualifier="ACHTUNG: " qualifierCode="prefix"/>
     </markingQualifier>
@@ -140,4 +158,28 @@ TEST(SpifTest, LocalesEnumeration) {
     EXPECT_TRUE(locales.count("en-GB"));
     EXPECT_TRUE(locales.count("fr-FR"));
     EXPECT_TRUE(locales.count("de-DE"));
+}
+
+TEST(SpifTest, LocalizedDisplayNames) {
+    Spif spif(multi_locale_spif, Format::XML);
+    auto red = spif.classificationLookup(13);
+    EXPECT_EQ(red->displayName("en-GB"), "RED");
+    EXPECT_EQ(red->displayName("fr-FR"), "ROUGE");
+    EXPECT_EQ(red->displayName("de-DE"), "RED"); // fallback to name
+    EXPECT_EQ(red->displayMarking("fr-FR"), "ROUGE");
+
+    auto tagset = spif.tagSetLookupByName("TagSet1");
+    EXPECT_EQ(tagset->displayName("fr-FR"), "Ensemble1");
+    EXPECT_EQ(tagset->displayName("en-GB"), "TagSet1"); // fallback
+
+    auto tag = tagset->tags()[0];
+    EXPECT_EQ(tag->displayName("fr-FR"), "Balise1");
+    EXPECT_EQ(tag->displayName("en-GB"), "Tag1"); // fallback
+
+    auto cat1 = tag->categories()[0];
+    EXPECT_EQ(cat1->displayName("fr-FR"), "Categorie1");
+    EXPECT_EQ(cat1->displayName("en-GB"), "Cat1"); // fallback
+
+    auto cat2 = tag->categories()[1];
+    EXPECT_EQ(cat2->displayName("fr-FR"), "Cat2"); // no marking, fallback to name
 }

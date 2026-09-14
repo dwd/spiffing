@@ -42,6 +42,7 @@ namespace Spiffing {
         std::string const & name() const {
           return m_name;
         }
+        [[nodiscard]] std::string displayName(std::string const & langTag = "") const;
         Lacv const & lacv() const {
           return m_lacv;
         }

@@ -41,6 +41,7 @@ namespace Spiffing {
         std::string const & name() const {
           return m_name;
         }
+        [[nodiscard]] std::string displayName(std::string const & langTag = "") const;
         std::vector<std::shared_ptr<Category>> categories() const;
         void addCategory(std::shared_ptr<Category> const &);
         std::shared_ptr<Tag> clone() const;

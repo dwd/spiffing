@@ -35,6 +35,17 @@ Classification::Classification(lacv_t lacv, std::string_view const & name, unsig
 : m_lacv{lacv}, m_name{name}, m_hierarchy{hierarchy}, m_obsolete{obsolete} {
 }
 
+std::string Classification::displayName(std::string const & langTag) const {
+	if (m_markings) {
+		auto m = m_markings->marking(langTag);
+		if (m) {
+			auto const & phrase = m->phrase(MarkingCode::pageBottom, m_name);
+			if (!phrase.empty()) return phrase;
+		}
+	}
+	return m_name;
+}
+
 void Classification::addRequiredCategory(std::unique_ptr<CategoryGroup> && reqCats) {
 	m_reqCats.insert(std::move(reqCats));
 }
