@@ -30,3 +30,11 @@ void Markings::marking(std::unique_ptr<Marking> && m) {
     std::string langTag = m->langTag();
     m_marking.emplace(std::move(std::make_pair(langTag, std::move(m))));
 }
+
+std::set<std::string> Markings::locales() const {
+    std::set<std::string> result;
+    for (auto const & pair : m_marking) {
+        result.insert(pair.first);
+    }
+    return result;
+}

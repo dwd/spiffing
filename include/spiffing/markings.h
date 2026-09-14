@@ -9,6 +9,8 @@
 #include <spiffing/marking.h>
 #include <memory>
 #include <map>
+#include <set>
+#include <string>
 
 namespace Spiffing {
     class Markings {
@@ -16,6 +18,7 @@ namespace Spiffing {
         Markings();
         Marking const * marking(std::string const & langTag) const;
         void marking(std::unique_ptr<Marking> && m);
+        [[nodiscard]] std::set<std::string> locales() const;
     private:
         std::map<std::string, std::unique_ptr<Marking>> m_marking;
     };

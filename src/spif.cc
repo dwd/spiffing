@@ -677,6 +677,39 @@ bool Spif::acdf(Label const & label, Spiffing::Clearance const & clearance) cons
 	return true;
 }
 
+std::set<std::string> Spif::locales() const {
+	std::set<std::string> result;
+	if (m_markings) {
+		auto l = m_markings->locales();
+		result.insert(l.begin(), l.end());
+	}
+	for (auto const & cls : m_classifications) {
+		if (cls.second->hasMarkings()) {
+			auto l = cls.second->markings().locales();
+			result.insert(l.begin(), l.end());
+		}
+	}
+	for (auto const & ts : m_tagSets) {
+		if (ts.second->hasMarkings()) {
+			auto l = ts.second->markings().locales();
+			result.insert(l.begin(), l.end());
+		}
+		for (auto const & tag : ts.second->tags()) {
+			if (tag->hasMarkings()) {
+				auto l = tag->markings().locales();
+				result.insert(l.begin(), l.end());
+			}
+			for (auto const & cat : tag->categories()) {
+				if (cat->hasMarkings()) {
+					auto l = cat->markings().locales();
+					result.insert(l.begin(), l.end());
+				}
+			}
+		}
+	}
+	return result;
+}
+
 std::vector<std::shared_ptr<Classification>> Spif::classifications() const {
 	std::vector<std::shared_ptr<Classification>> list;
 	list.reserve(m_classifications.size());

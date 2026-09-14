@@ -109,3 +109,35 @@ TEST(SpifTest, TagSetTagsAndTagCategoriesEnumeration) {
     EXPECT_EQ(categories[0]->name(), "Cat1");
     EXPECT_EQ(categories[0]->lacv(), 0);
 }
+
+static const char * multi_locale_spif = R"(<SPIF xmlns="http://www.xmlspif.org/spif"
+      creationDate="2015-09-24 09:23:00"
+      rbacId="2.16.840.1.101.2.1.8.3"
+      privilegeId="2.16.840.1.101.2.1.8.3"
+      originatorDN="cn=Dave Cridland,o=Surevine,c=GB"
+      schemaVersion="2.0"
+      keyIdentifier="">
+    <defaultSecurityPolicyId name="Default" id="1.1"/>
+    <securityPolicyId name="TLP" id="1.2.826.0.1.6726289.0.2"/>
+    <securityClassifications>
+        <securityClassification name="RED" lacv="13" hierarchy="4" color="red">
+            <markingData xml:lang="en-GB" phrase="RED">
+                <code>pageTopBottom</code>
+            </markingData>
+            <markingData xml:lang="fr-FR" phrase="ROUGE">
+                <code>pageTopBottom</code>
+            </markingData>
+        </securityClassification>
+    </securityClassifications>
+    <markingQualifier code="pageTopBottom">
+        <qualifier xml:lang="de-DE" markingQualifier="ACHTUNG: " qualifierCode="prefix"/>
+    </markingQualifier>
+</SPIF>)";
+
+TEST(SpifTest, LocalesEnumeration) {
+    Spif spif(multi_locale_spif, Format::XML);
+    auto locales = spif.locales();
+    EXPECT_TRUE(locales.count("en-GB"));
+    EXPECT_TRUE(locales.count("fr-FR"));
+    EXPECT_TRUE(locales.count("de-DE"));
+}

@@ -72,6 +72,7 @@ namespace Spiffing {
 			return m_name;
 		}
 
+		[[nodiscard]] std::set<std::string> locales() const;
 		[[nodiscard]] std::vector<std::shared_ptr<Classification>> classifications() const;
 		[[nodiscard]] std::shared_ptr<Classification> defaultClassification() const;
 		[[nodiscard]] bool hasDefaultClassification() const {
