@@ -10,3 +10,5 @@ spifflicator
 transpifferizer
 test
 bin/*
+.idea/
+*.iml
