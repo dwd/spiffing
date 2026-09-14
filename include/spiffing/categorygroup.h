@@ -43,6 +43,7 @@ namespace Spiffing {
 
     void addCategoryData(std::unique_ptr<CategoryData> &&);
     void fixup(Label & l) const;
+    std::set<CategoryRef> categories() const;
   private:
     std::set<std::unique_ptr<CategoryData>> m_categoryData;
     OperationType m_opType;

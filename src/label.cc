@@ -89,6 +89,65 @@ void Label::addCategory(std::shared_ptr<Category> const & cat) {
 	m_cats.insert(cat);
 }
 
+bool Label::valid() const {
+	if (!m_policy) return false;
+	return m_policy->valid(*this);
+}
+
+bool Label::canSetClassification(Classification const & cls) const {
+	if (!m_policy) return false;
+	Label candidate(*this);
+	candidate.m_class = m_policy->classificationLookup(cls.lacv());
+	return m_policy->valid(candidate);
+}
+
+bool Label::canSetClassification(std::shared_ptr<Classification> const & cls) const {
+	if (!cls) return false;
+	return canSetClassification(*cls);
+}
+
+bool Label::canAddCategory(Category const & cat) const {
+	if (!m_policy) return false;
+	Label candidate(*this);
+	candidate.addCategory(cat.tag().tagSet().categoryLookup(cat.tag().tagType(), cat.lacv()));
+	return m_policy->valid(candidate);
+}
+
+bool Label::canAddCategory(std::shared_ptr<Category> const & cat) const {
+	if (!cat || !m_policy) return false;
+	Label candidate(*this);
+	candidate.addCategory(cat);
+	return m_policy->valid(candidate);
+}
+
+bool Label::canAddCategory(CategoryRef const & cat) const {
+	return canAddCategory(cat.ptr());
+}
+
+std::set<CategoryRef> Label::requiredCategoriesFor(Classification const & cls) const {
+	return cls.requiredCategories();
+}
+
+std::set<CategoryRef> Label::requiredCategoriesFor(std::shared_ptr<Classification> const & cls) const {
+	if (!cls) return {};
+	return cls->requiredCategories();
+}
+
+std::set<CategoryRef> Label::missingCategoriesFor(Classification const & cls) const {
+	std::set<CategoryRef> missing;
+	for (auto const & req : cls.requiredCategories()) {
+		if (!hasCategory(req)) {
+			missing.insert(req);
+		}
+	}
+	return missing;
+}
+
+std::set<CategoryRef> Label::missingCategoriesFor(std::shared_ptr<Classification> const & cls) const {
+	if (!cls) return {};
+	return missingCategoriesFor(*cls);
+}
+
 void Label::parse_ber(std::string const & label) {
 	Asn<ESSSecurityLabel_t> asn_label(&asn_DEF_ESSSecurityLabel);
 	auto rval = ber_decode(0, &asn_DEF_ESSSecurityLabel, asn_label.addr(), label.data(), label.size());

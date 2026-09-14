@@ -48,6 +48,7 @@ namespace Spiffing {
 		void addRequiredCategory(std::unique_ptr<CategoryGroup> && reqCats);
 		void compile(Spif const &);
 		[[nodiscard]] bool valid(Label const &) const;
+		[[nodiscard]] std::set<CategoryRef> requiredCategories() const;
 
 		[[nodiscard]] bool hasMarkings() const {
 			return m_markings != nullptr;

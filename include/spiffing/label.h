@@ -54,6 +54,18 @@ namespace Spiffing {
 			return *m_policy;
 		}
 
+		[[nodiscard]] bool valid() const;
+		[[nodiscard]] bool canSetClassification(Classification const & cls) const;
+		[[nodiscard]] bool canSetClassification(std::shared_ptr<Classification> const & cls) const;
+		[[nodiscard]] bool canAddCategory(Category const & cat) const;
+		[[nodiscard]] bool canAddCategory(std::shared_ptr<Category> const & cat) const;
+		[[nodiscard]] bool canAddCategory(CategoryRef const & cat) const;
+
+		[[nodiscard]] std::set<CategoryRef> requiredCategoriesFor(Classification const & cls) const;
+		[[nodiscard]] std::set<CategoryRef> requiredCategoriesFor(std::shared_ptr<Classification> const & cls) const;
+		[[nodiscard]] std::set<CategoryRef> missingCategoriesFor(Classification const & cls) const;
+		[[nodiscard]] std::set<CategoryRef> missingCategoriesFor(std::shared_ptr<Classification> const & cls) const;
+
 		void addCategory(std::shared_ptr<Category> const & cat);
 
 		std::unique_ptr<Label> encrypt(std::string_view const & policy_id) const;

@@ -67,3 +67,12 @@ void CategoryGroup::fixup(Label &l) const {
     cd->fixup(l);
   }
 }
+
+std::set<CategoryRef> CategoryGroup::categories() const {
+  std::set<CategoryRef> cats;
+  for (auto const & cd : m_categoryData) {
+    auto const & sub = cd->categories();
+    cats.insert(sub.begin(), sub.end());
+  }
+  return cats;
+}

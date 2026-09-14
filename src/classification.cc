@@ -52,6 +52,15 @@ bool Classification::valid(Label const & label) const {
 	return true;
 }
 
+std::set<CategoryRef> Classification::requiredCategories() const {
+	std::set<CategoryRef> cats;
+	for (auto const & req : m_reqCats) {
+		auto sub = req->categories();
+		cats.insert(sub.begin(), sub.end());
+	}
+	return cats;
+}
+
 void Classification::equivEncrypt(std::shared_ptr<EquivClassification> const & equiv) {
 	m_equivEncrypt.insert(std::make_pair(equiv->policy_id(), equiv));
 }
