@@ -34,6 +34,15 @@ Tag::Tag(TagSet & tagSet, TagType tagType, InformativeEncoding t7enc, std::strin
 : m_name{name}, m_tagType(tagType), m_t7enc(t7enc), m_tagSet(tagSet) {
 }
 
+std::vector<std::shared_ptr<Category>> Tag::categories() const {
+  std::vector<std::shared_ptr<Category>> list;
+  list.reserve(m_categories.size());
+  for (auto const & pair : m_categories) {
+    list.push_back(pair.second);
+  }
+  return list;
+}
+
 void Tag::addCategory(std::shared_ptr<Category> const & c) {
   m_categories[c->lacv()] = c;
   m_tagSet.addCategory(*this, c);

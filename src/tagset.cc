@@ -35,6 +35,15 @@ TagSet::TagSet(std::string_view const & id, std::string_view const & name)
 : m_id{id}, m_name{name} {
 }
 
+std::vector<std::shared_ptr<Tag>> TagSet::tags() const {
+	std::vector<std::shared_ptr<Tag>> list;
+	list.reserve(m_tags.size());
+	for (auto const & pair : m_tags) {
+		list.push_back(pair.second);
+	}
+	return list;
+}
+
 void TagSet::addTag(std::shared_ptr<Tag> const & t) {
 	m_tags[t->name()] = t;
 }

@@ -26,6 +26,8 @@ SOFTWARE.
 #include <gtest/gtest.h>
 #include <spiffing/spif.h>
 #include <spiffing/tagset.h>
+#include <spiffing/tag.h>
+#include <spiffing/category.h>
 
 using namespace Spiffing;
 
@@ -82,4 +84,19 @@ TEST(SpifTest, TagSetsEnumeration) {
     }
     EXPECT_TRUE(names.count("TagSet1"));
     EXPECT_TRUE(names.count("TagSet2"));
+}
+
+TEST(SpifTest, TagSetTagsAndTagCategoriesEnumeration) {
+    Spif spif(sample_spif, Format::XML);
+    auto tagset = spif.tagSetLookupByName("TagSet1");
+    ASSERT_NE(tagset, nullptr);
+    auto tags = tagset->tags();
+    ASSERT_EQ(tags.size(), 1u);
+    EXPECT_EQ(tags[0]->name(), "Tag1");
+    EXPECT_EQ(tags[0]->tagType(), TagType::permissive);
+
+    auto categories = tags[0]->categories();
+    ASSERT_EQ(categories.size(), 1u);
+    EXPECT_EQ(categories[0]->name(), "Cat1");
+    EXPECT_EQ(categories[0]->lacv(), 0);
 }

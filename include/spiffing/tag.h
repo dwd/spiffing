@@ -30,6 +30,7 @@ SOFTWARE.
 #include <spiffing/lacv.h>
 #include <spiffing/marking.h>
 #include <set>
+#include <vector>
 #include <memory>
 #include <map>
 
@@ -40,6 +41,7 @@ namespace Spiffing {
         std::string const & name() const {
           return m_name;
         }
+        std::vector<std::shared_ptr<Category>> categories() const;
         void addCategory(std::shared_ptr<Category> const &);
         std::shared_ptr<Tag> clone() const;
         TagType tagType() const {

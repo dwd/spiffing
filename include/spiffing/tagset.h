@@ -32,6 +32,7 @@ SOFTWARE.
 #include <memory>
 #include <map>
 #include <set>
+#include <vector>
 #include <stdexcept>
 
 namespace Spiffing {
@@ -45,6 +46,7 @@ namespace Spiffing {
         std::string const & name() const {
             return m_name;
         }
+        std::vector<std::shared_ptr<Tag>> tags() const;
         void addTag(std::shared_ptr<Tag> const &);
 
         std::shared_ptr<Category> const & categoryLookup(TagType type, Lacv lacv) const {
