@@ -110,3 +110,39 @@ TEST_F(LabelValidationTest, ProactiveValidationChecks) {
     auto missingAfter = label.missingCategoriesFor(*luxury);
     EXPECT_FALSE(missingAfter.count(sweet));
 }
+
+TEST_F(LabelValidationTest, MutationSymmetrySetClassificationAndRemoveCategory) {
+    auto freelyAvailable = m_spif->classificationLookup(50);
+    auto commodity = m_spif->classificationLookup(51);
+    auto luxury = m_spif->classificationLookup(52);
+    auto tasteTagSet = m_spif->tagSetLookupByName("Taste Sensations");
+    auto sweet = tasteTagSet->categoryLookup(TagType::permissive, "Sweet");
+    auto salty = tasteTagSet->categoryLookup(TagType::permissive, "Salty");
+
+    Label label(m_spif, 50); // Freely Available
+    EXPECT_EQ(label.classification().lacv(), 50);
+
+    label.setClassification(*commodity);
+    EXPECT_EQ(label.classification().lacv(), 51);
+
+    label.setClassification(luxury);
+    EXPECT_EQ(label.classification().lacv(), 52);
+
+    label.setClassification(50);
+    EXPECT_EQ(label.classification().lacv(), 50);
+
+    label.addCategory(sweet);
+    label.addCategory(salty);
+    EXPECT_TRUE(label.hasCategory(sweet));
+    EXPECT_TRUE(label.hasCategory(salty));
+    EXPECT_EQ(label.categories().size(), 2u);
+
+    label.removeCategory(*sweet);
+    EXPECT_FALSE(label.hasCategory(sweet));
+    EXPECT_TRUE(label.hasCategory(salty));
+    EXPECT_EQ(label.categories().size(), 1u);
+
+    label.removeCategory(salty);
+    EXPECT_FALSE(label.hasCategory(salty));
+    EXPECT_EQ(label.categories().size(), 0u);
+}

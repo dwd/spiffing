@@ -89,6 +89,35 @@ void Label::addCategory(std::shared_ptr<Category> const & cat) {
 	m_cats.insert(cat);
 }
 
+void Label::removeCategory(Category const & cat) {
+	CategoryRef ref(cat.tag().tagSet().categoryLookup(cat.tag().tagType(), cat.lacv()));
+	m_cats.erase(ref);
+}
+
+void Label::removeCategory(std::shared_ptr<Category> const & cat) {
+	if (!cat) return;
+	CategoryRef ref(cat);
+	m_cats.erase(ref);
+}
+
+void Label::removeCategory(CategoryRef const & cat) {
+	m_cats.erase(cat);
+}
+
+void Label::setClassification(lacv_t cls) {
+	if (!m_policy) throw label_error("No policy associated with label");
+	m_class = m_policy->classificationLookup(cls);
+}
+
+void Label::setClassification(Classification const & cls) {
+	setClassification(cls.lacv());
+}
+
+void Label::setClassification(std::shared_ptr<Classification> const & cls) {
+	if (!cls) throw label_error("Null classification");
+	setClassification(cls->lacv());
+}
+
 bool Label::valid() const {
 	if (!m_policy) return false;
 	return m_policy->valid(*this);

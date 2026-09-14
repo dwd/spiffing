@@ -67,6 +67,13 @@ namespace Spiffing {
 		[[nodiscard]] std::set<CategoryRef> missingCategoriesFor(std::shared_ptr<Classification> const & cls) const;
 
 		void addCategory(std::shared_ptr<Category> const & cat);
+		void removeCategory(Category const & cat);
+		void removeCategory(std::shared_ptr<Category> const & cat);
+		void removeCategory(CategoryRef const & cat);
+
+		void setClassification(Classification const & cls);
+		void setClassification(std::shared_ptr<Classification> const & cls);
+		void setClassification(lacv_t cls);
 
 		std::unique_ptr<Label> encrypt(std::string_view const & policy_id) const;
 	private:
