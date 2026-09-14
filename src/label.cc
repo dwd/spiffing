@@ -46,7 +46,13 @@ Label::Label(std::string const & label, Format fmt) : m_policy(), m_class(0) {
 	parse(label, fmt);
 }
 
-Label::Label(std::shared_ptr<Spif> const & policy, lacv_t cls) : m_policy(policy), m_policy_id(policy->policy_id()), m_class(0) {
+Label::Label(std::shared_ptr<Spif> const & policy) : m_policy(policy), m_policy_id(policy ? policy->policy_id() : ""), m_class(0) {
+	if (!m_policy) throw label_error("Null policy");
+	m_class = m_policy->defaultClassification();
+}
+
+Label::Label(std::shared_ptr<Spif> const & policy, lacv_t cls) : m_policy(policy), m_policy_id(policy ? policy->policy_id() : ""), m_class(0) {
+	if (!m_policy) throw label_error("Null policy");
 	m_class = m_policy->classificationLookup(cls);
 }
 

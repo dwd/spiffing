@@ -687,6 +687,20 @@ std::vector<std::shared_ptr<Classification>> Spif::classifications() const {
 	return list;
 }
 
+std::shared_ptr<Classification> Spif::defaultClassification() const {
+	if (m_classifications.empty()) {
+		throw spif_ref_error("SPIF has no classifications");
+	}
+	auto min_it = std::min_element(
+		m_classifications.begin(),
+		m_classifications.end(),
+		[](auto const & a, auto const & b) {
+			return ClassificationHierarchyCompare()(a.second, b.second);
+		}
+	);
+	return min_it->second;
+}
+
 std::vector<std::shared_ptr<TagSet>> Spif::tagSets() const {
 	std::vector<std::shared_ptr<TagSet>> list;
 	list.reserve(m_tagSets.size());

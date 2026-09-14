@@ -73,6 +73,10 @@ namespace Spiffing {
 		}
 
 		[[nodiscard]] std::vector<std::shared_ptr<Classification>> classifications() const;
+		[[nodiscard]] std::shared_ptr<Classification> defaultClassification() const;
+		[[nodiscard]] bool hasDefaultClassification() const {
+			return !m_classifications.empty();
+		}
 		[[nodiscard]] std::vector<std::shared_ptr<TagSet>> tagSets() const;
 		[[nodiscard]] std::shared_ptr<TagSet> const & tagSetLookup(std::string_view const &) const;
         [[nodiscard]] std::shared_ptr<TagSet> const & tagSetLookupByName(std::string_view const &) const;

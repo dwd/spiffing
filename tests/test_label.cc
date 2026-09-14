@@ -111,6 +111,14 @@ TEST_F(LabelValidationTest, ProactiveValidationChecks) {
     EXPECT_FALSE(missingAfter.count(sweet));
 }
 
+TEST_F(LabelValidationTest, ConstructWithDefaultClassification) {
+    Label label(m_spif);
+    EXPECT_EQ(label.classification().name(), "Freely Available");
+    EXPECT_EQ(label.classification().lacv(), 50);
+    EXPECT_EQ(label.classification().hierarchy(), 0u);
+    EXPECT_TRUE(label.valid());
+}
+
 TEST_F(LabelValidationTest, MutationSymmetrySetClassificationAndRemoveCategory) {
     auto freelyAvailable = m_spif->classificationLookup(50);
     auto commodity = m_spif->classificationLookup(51);

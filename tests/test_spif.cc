@@ -74,6 +74,15 @@ TEST(SpifTest, ClassificationsEnumerationSortedByHierarchy) {
     EXPECT_EQ(classes[3]->hierarchy(), 4u);
 }
 
+TEST(SpifTest, DefaultClassificationReturnsLowestHierarchy) {
+    Spif spif(sample_spif, Format::XML);
+    EXPECT_TRUE(spif.hasDefaultClassification());
+    auto defCls = spif.defaultClassification();
+    ASSERT_NE(defCls, nullptr);
+    EXPECT_EQ(defCls->name(), "WHITE");
+    EXPECT_EQ(defCls->hierarchy(), 1u);
+}
+
 TEST(SpifTest, TagSetsEnumeration) {
     Spif spif(sample_spif, Format::XML);
     auto tagsets = spif.tagSets();

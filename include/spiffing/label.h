@@ -36,6 +36,7 @@ namespace Spiffing {
 	class Label {
 	public:
 		Label(std::string const & label, Format fmt);
+		Label(std::shared_ptr<Spif> const & policy);
 		Label(std::shared_ptr<Spif> const & policy, lacv_t cls);
 		void parse(std::string const & label, Format fmt);
 		void write(Format fmt, std::string & output) const;
