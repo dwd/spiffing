@@ -16,6 +16,8 @@
 - Maintain documentation and specifications where appropriate when extending
   policy handling, category encodings, or label parsing.
 - Stop and ask questions when requirements or design choices need clarification.
+- Do not include text from SDN.801c in code or documentation. Broad paraphrasing 
+  is acceptable if absolutely required.
 
 ## Project context
 
