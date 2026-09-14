@@ -1,0 +1,85 @@
+/***
+
+Copyright 2026 Dave Cridland
+Copyright 2026 Surevine Ltd
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+***/
+
+#include <gtest/gtest.h>
+#include <spiffing/spif.h>
+#include <spiffing/tagset.h>
+
+using namespace Spiffing;
+
+static const char * sample_spif = R"(<SPIF xmlns="http://www.xmlspif.org/spif"
+      creationDate="2015-09-24 09:23:00"
+      rbacId="2.16.840.1.101.2.1.8.3"
+      privilegeId="2.16.840.1.101.2.1.8.3"
+      originatorDN="cn=Dave Cridland,o=Surevine,c=GB"
+      schemaVersion="2.0"
+      keyIdentifier="">
+    <defaultSecurityPolicyId name="Default" id="1.1"/>
+    <securityPolicyId name="TLP" id="1.2.826.0.1.6726289.0.2"/>
+    <securityClassifications>
+        <securityClassification name="RED" lacv="13" hierarchy="4" color="red"/>
+        <securityClassification name="WHITE" lacv="10" hierarchy="1" color="white"/>
+        <securityClassification name="AMBER" lacv="12" hierarchy="3" color="orange"/>
+        <securityClassification name="GREEN" lacv="11" hierarchy="2" color="green"/>
+    </securityClassifications>
+    <securityCategoryTagSets>
+        <securityCategoryTagSet name="TagSet1" id="1.2.826.0.1.6726289.0.2.1">
+            <securityCategoryTag name="Tag1" tagType="permissive">
+                <tagCategory name="Cat1" lacv="0"/>
+            </securityCategoryTag>
+        </securityCategoryTagSet>
+        <securityCategoryTagSet name="TagSet2" id="1.2.826.0.1.6726289.0.2.2">
+            <securityCategoryTag name="Tag2" tagType="restrictive">
+                <tagCategory name="Cat2" lacv="0"/>
+            </securityCategoryTag>
+        </securityCategoryTagSet>
+    </securityCategoryTagSets>
+</SPIF>)";
+
+TEST(SpifTest, ClassificationsEnumerationSortedByHierarchy) {
+    Spif spif(sample_spif, Format::XML);
+    auto classes = spif.classifications();
+    ASSERT_EQ(classes.size(), 4u);
+    EXPECT_EQ(classes[0]->name(), "WHITE");
+    EXPECT_EQ(classes[0]->hierarchy(), 1u);
+    EXPECT_EQ(classes[1]->name(), "GREEN");
+    EXPECT_EQ(classes[1]->hierarchy(), 2u);
+    EXPECT_EQ(classes[2]->name(), "AMBER");
+    EXPECT_EQ(classes[2]->hierarchy(), 3u);
+    EXPECT_EQ(classes[3]->name(), "RED");
+    EXPECT_EQ(classes[3]->hierarchy(), 4u);
+}
+
+TEST(SpifTest, TagSetsEnumeration) {
+    Spif spif(sample_spif, Format::XML);
+    auto tagsets = spif.tagSets();
+    ASSERT_EQ(tagsets.size(), 2u);
+    std::set<std::string> names;
+    for (auto const & ts : tagsets) {
+        names.insert(ts->name());
+    }
+    EXPECT_TRUE(names.count("TagSet1"));
+    EXPECT_TRUE(names.count("TagSet2"));
+}

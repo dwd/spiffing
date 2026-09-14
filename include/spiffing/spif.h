@@ -28,6 +28,7 @@ SOFTWARE.
 
 #include <string>
 #include <map>
+#include <vector>
 #include <istream>
 #include <spiffing/constants.h>
 #include <spiffing/classification.h>
@@ -71,6 +72,8 @@ namespace Spiffing {
 			return m_name;
 		}
 
+		[[nodiscard]] std::vector<std::shared_ptr<Classification>> classifications() const;
+		[[nodiscard]] std::vector<std::shared_ptr<TagSet>> tagSets() const;
 		[[nodiscard]] std::shared_ptr<TagSet> const & tagSetLookup(std::string_view const &) const;
         [[nodiscard]] std::shared_ptr<TagSet> const & tagSetLookupByName(std::string_view const &) const;
         [[nodiscard]] std::shared_ptr<Classification> const & classificationLookup(lacv_t cls) const {

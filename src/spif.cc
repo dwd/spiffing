@@ -39,11 +39,18 @@ SOFTWARE.
 #include <spiffing/equivclass.h>
 #include <spiffing/equivcat.h>
 #include <tuple>
+#include <vector>
+#include <algorithm>
 #include <spiffing/exceptions.h>
 
 using namespace Spiffing;
 
 Spif::Spif(std::string const & s, Format fmt)
+: m_classifications() {
+	parse(s, fmt);
+}
+
+Spif::Spif(std::string && s, Format fmt)
 : m_classifications() {
 	parse(s, fmt);
 }
@@ -668,6 +675,25 @@ bool Spif::acdf(Label const & label, Spiffing::Clearance const & clearance) cons
 		cats.clear();
 	}
 	return true;
+}
+
+std::vector<std::shared_ptr<Classification>> Spif::classifications() const {
+	std::vector<std::shared_ptr<Classification>> list;
+	list.reserve(m_classifications.size());
+	for (auto const & pair : m_classifications) {
+		list.push_back(pair.second);
+	}
+	std::sort(list.begin(), list.end(), ClassificationHierarchyCompare());
+	return list;
+}
+
+std::vector<std::shared_ptr<TagSet>> Spif::tagSets() const {
+	std::vector<std::shared_ptr<TagSet>> list;
+	list.reserve(m_tagSets.size());
+	for (auto const & pair : m_tagSets) {
+		list.push_back(pair.second);
+	}
+	return list;
 }
 
 std::shared_ptr<TagSet> const & Spif::tagSetLookup(std::string_view const & tagSetIdv) const {
