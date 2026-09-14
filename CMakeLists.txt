@@ -98,6 +98,13 @@ target_link_libraries(test-spiffing spiffing spiffing-asn)
 add_executable(transpifferizer transpifferizer.cc)
 target_link_libraries(transpifferizer spiffing spiffing-asn)
 
+# Unit tests (GTest-based). Off by default so GTest is not a hard dependency.
+option(SPIFFING_BUILD_TESTS "Build GTest-based unit tests" OFF)
+if(SPIFFING_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
 # Install rules
 include(GNUInstallDirs)
 

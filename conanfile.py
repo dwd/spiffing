@@ -7,15 +7,17 @@ class ConanApplication(ConanFile):
     package_type = "library"
     settings = "os", "compiler", "build_type", "arch"
     generators = "CMakeDeps"
-    exports_sources = "CMakeLists.txt", "src/*", "include/*", "*.asn", "*.cc"
+    exports_sources = "CMakeLists.txt", "src/*", "include/*", "tests/*", "*.asn", "*.cc"
     
     options = {
         "shared": [True, False],
-        "fPIC": [True, False]
+        "fPIC": [True, False],
+        "with_tests": [True, False]
     }
     default_options = {
         "shared": False,
-        "fPIC": True
+        "fPIC": True,
+        "with_tests": False
     }
 
     def config_options(self):
@@ -32,6 +34,7 @@ class ConanApplication(ConanFile):
     def generate(self):
         tc = CMakeToolchain(self)
         tc.user_presets_path = False
+        tc.variables["SPIFFING_BUILD_TESTS"] = bool(self.options.with_tests)
         tc.generate()
 
     def build_requirements(self):
@@ -43,6 +46,10 @@ class ConanApplication(ConanFile):
         requirements = self.conan_data.get('requirements', [])
         for requirement in requirements:
             self.requires(requirement)
+        if self.options.with_tests:
+            test_requirements = self.conan_data.get('test-requirements', [])
+            for requirement in test_requirements:
+                self.requires(requirement)
 
     def build(self):
         cmake = CMake(self)

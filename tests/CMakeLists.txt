@@ -1,0 +1,10 @@
+find_package(GTest REQUIRED)
+
+add_executable(spiffing-unittests
+    test_lacv.cc
+    test_classification.cc
+)
+target_link_libraries(spiffing-unittests PRIVATE spiffing spiffing-asn GTest::gtest GTest::gtest_main)
+
+include(GoogleTest)
+gtest_discover_tests(spiffing-unittests)
