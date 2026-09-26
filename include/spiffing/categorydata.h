@@ -42,8 +42,20 @@ namespace Spiffing {
     void compile(Spif const &);
     bool matches(Label const &) const;
     void fixup(Label &) const;
-    std::set<CategoryRef> const & categories() const {
+    [[nodiscard]] std::set<CategoryRef> const & categories() const {
         return m_cats;
+    }
+    [[nodiscard]] std::string const & tagSetRef() const {
+        return m_tagSetRef;
+    }
+    [[nodiscard]] TagType tagType() const {
+        return m_tagType;
+    }
+    [[nodiscard]] Lacv const & lacv() const {
+        return m_lacv;
+    }
+    [[nodiscard]] bool all() const {
+        return m_all;
     }
   private:
     std::set<CategoryRef> m_cats;

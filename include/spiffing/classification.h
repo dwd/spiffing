@@ -60,9 +60,8 @@ namespace Spiffing {
 		[[nodiscard]] Markings const & markings() const {
 			return *m_markings;
 		}
-		Markings const & markings(std::unique_ptr<Markings> && m) {
+		void markings(std::unique_ptr<Markings> && m) {
 			m_markings = std::move(m);
-			return *m_markings;
 		}
 		[[nodiscard]] std::string const & fgcolour() const {
 			return m_fgcolour;
@@ -79,6 +78,21 @@ namespace Spiffing {
 
 		[[nodiscard]] unsigned long hierarchy() const {
 			return m_hierarchy;
+		}
+		[[nodiscard]] bool obsolete() const {
+			return m_obsolete;
+		}
+		void obsolete(bool o) {
+			m_obsolete = o;
+		}
+		[[nodiscard]] std::set<std::unique_ptr<CategoryGroup>> const & requiredCategoryGroups() const {
+			return m_reqCats;
+		}
+		[[nodiscard]] std::map<std::string, std::shared_ptr<EquivClassification>> const & equivEncrypt() const {
+			return m_equivEncrypt;
+		}
+		[[nodiscard]] std::map<std::string, std::shared_ptr<EquivClassification>> const & equivDecrypt() const {
+			return m_equivDecrypt;
 		}
 	private:
 		lacv_t m_lacv;

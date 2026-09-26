@@ -51,6 +51,12 @@ namespace Spiffing {
         InformativeEncoding informativeEncoding() const {
           return m_t7enc;
         }
+        [[nodiscard]] bool singleSelection() const {
+          return m_singleSelection;
+        }
+        void singleSelection(bool s) {
+          m_singleSelection = s;
+        }
 
         bool hasMarkings() const {
           return m_markings != nullptr;
@@ -70,6 +76,7 @@ namespace Spiffing {
         std::map<Lacv,std::shared_ptr<Category>> m_categories;
         TagType m_tagType;
         InformativeEncoding m_t7enc;
+        bool m_singleSelection{false};
         TagSet & m_tagSet;
         std::unique_ptr<Markings> m_markings;
     };

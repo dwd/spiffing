@@ -28,6 +28,7 @@ SOFTWARE.
 #include <spiffing/tagset.h>
 #include <spiffing/tag.h>
 #include <spiffing/category.h>
+#include <fstream>
 
 using namespace Spiffing;
 
@@ -182,4 +183,112 @@ TEST(SpifTest, LocalizedDisplayNames) {
 
     auto cat2 = tag->categories()[1];
     EXPECT_EQ(cat2->displayName("fr-FR"), "Cat2"); // no marking, fallback to name
+}
+
+TEST(SpifTest, XmlSpifExportAndRoundtripUkDemo) {
+    std::ifstream f("test-data/uk-demo.xml");
+    ASSERT_TRUE(f.good());
+    std::string xml((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+
+    Spif spif1(xml, Format::XML);
+    EXPECT_EQ(spif1.name(), "UK");
+    EXPECT_EQ(spif1.policy_id(), "1.2.826.0.1.6726289.0.4");
+    EXPECT_EQ(spif1.schemaVersion(), "2.0");
+    EXPECT_EQ(spif1.creationDate(), "2015-11-11 09:23:00");
+    EXPECT_EQ(spif1.originatorDN(), "cn=Dave Cridland,o=Surevine,c=GB");
+    EXPECT_EQ(spif1.defaultSecurityPolicyName(), "Default");
+    EXPECT_EQ(spif1.defaultSecurityPolicyId(), "1.1");
+    EXPECT_EQ(spif1.equivalentPolicies().size(), 3u);
+
+    auto offCls = spif1.classificationLookup(10);
+    ASSERT_NE(offCls, nullptr);
+    EXPECT_EQ(offCls->name(), "OFFICIAL");
+    EXPECT_EQ(offCls->fgcolour(), "#AAAAFF");
+    EXPECT_EQ(offCls->equivEncrypt().size(), 3u);
+
+    auto sensTs = spif1.tagSetLookupByName("Sensitive Descriptors");
+    ASSERT_NE(sensTs, nullptr);
+    auto infoTag = sensTs->tags()[0];
+    EXPECT_TRUE(infoTag->singleSelection());
+    EXPECT_EQ(infoTag->informativeEncoding(), InformativeEncoding::bitSet);
+
+    std::string exportedXml;
+    spif1.write(Format::XML, exportedXml);
+    EXPECT_FALSE(exportedXml.empty());
+
+    // Reparse the exported XML
+    Spif spif2(exportedXml, Format::XML);
+    EXPECT_EQ(spif2.name(), spif1.name());
+    EXPECT_EQ(spif2.policy_id(), spif1.policy_id());
+    EXPECT_EQ(spif2.schemaVersion(), spif1.schemaVersion());
+    EXPECT_EQ(spif2.creationDate(), spif1.creationDate());
+    EXPECT_EQ(spif2.originatorDN(), spif1.originatorDN());
+    EXPECT_EQ(spif2.defaultSecurityPolicyName(), spif1.defaultSecurityPolicyName());
+    EXPECT_EQ(spif2.defaultSecurityPolicyId(), spif1.defaultSecurityPolicyId());
+    EXPECT_EQ(spif2.equivalentPolicies().size(), spif1.equivalentPolicies().size());
+
+    EXPECT_EQ(spif2.classifications().size(), spif1.classifications().size());
+    for (size_t i = 0; i < spif1.classifications().size(); ++i) {
+        auto c1 = spif1.classifications()[i];
+        auto c2 = spif2.classifications()[i];
+        EXPECT_EQ(c1->name(), c2->name());
+        EXPECT_EQ(c1->lacv(), c2->lacv());
+        EXPECT_EQ(c1->hierarchy(), c2->hierarchy());
+        EXPECT_EQ(c1->fgcolour(), c2->fgcolour());
+        EXPECT_EQ(c1->obsolete(), c2->obsolete());
+        EXPECT_EQ(c1->equivEncrypt().size(), c2->equivEncrypt().size());
+    }
+
+    EXPECT_EQ(spif2.tagSets().size(), spif1.tagSets().size());
+    for (auto const & ts1 : spif1.tagSets()) {
+        auto ts2 = spif2.tagSetLookupByName(ts1->name());
+        ASSERT_NE(ts2, nullptr);
+        EXPECT_EQ(ts1->id(), ts2->id());
+        EXPECT_EQ(ts1->tags().size(), ts2->tags().size());
+        for (size_t t = 0; t < ts1->tags().size(); ++t) {
+            auto tag1 = ts1->tags()[t];
+            auto tag2 = ts2->tags()[t];
+            EXPECT_EQ(tag1->name(), tag2->name());
+            EXPECT_EQ(tag1->tagType(), tag2->tagType());
+            EXPECT_EQ(tag1->singleSelection(), tag2->singleSelection());
+            EXPECT_EQ(tag1->informativeEncoding(), tag2->informativeEncoding());
+            EXPECT_EQ(tag1->categories().size(), tag2->categories().size());
+            for (size_t c = 0; c < tag1->categories().size(); ++c) {
+                auto cat1 = tag1->categories()[c];
+                auto cat2 = tag2->categories()[c];
+                EXPECT_EQ(cat1->name(), cat2->name());
+                EXPECT_EQ(cat1->lacv(), cat2->lacv());
+                EXPECT_EQ(cat1->obsolete(), cat2->obsolete());
+                EXPECT_EQ(cat1->excludedClasses().size(), cat2->excludedClasses().size());
+            }
+        }
+    }
+}
+
+TEST(SpifTest, XmlSpifRoundtripFoodPolicy) {
+    std::ifstream f("test-data/food-policy.xml");
+    ASSERT_TRUE(f.good());
+    std::string xml((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+
+    Spif spif1(xml, Format::XML);
+    std::string exportedXml;
+    spif1.write(Format::XML, exportedXml);
+
+    Spif spif2(exportedXml, Format::XML);
+    EXPECT_EQ(spif2.name(), spif1.name());
+    EXPECT_EQ(spif2.policy_id(), spif1.policy_id());
+    EXPECT_EQ(spif2.classifications().size(), spif1.classifications().size());
+    EXPECT_EQ(spif2.tagSets().size(), spif1.tagSets().size());
+
+    // Check that requiredCategory and excludedClass constraints roundtrip properly
+    auto luxury1 = spif1.classificationLookup(52);
+    auto luxury2 = spif2.classificationLookup(52);
+    EXPECT_EQ(luxury1->requiredCategoryGroups().size(), luxury2->requiredCategoryGroups().size());
+    EXPECT_EQ(luxury1->requiredCategories().size(), luxury2->requiredCategories().size());
+
+    auto tasteTs1 = spif1.tagSetLookupByName("Taste Sensations");
+    auto choc1 = tasteTs1->categoryLookup(TagType::permissive, "Chocolate");
+    auto tasteTs2 = spif2.tagSetLookupByName("Taste Sensations");
+    auto choc2 = tasteTs2->categoryLookup(TagType::permissive, "Chocolate");
+    EXPECT_EQ(choc1->excludedClasses().size(), choc2->excludedClasses().size());
 }

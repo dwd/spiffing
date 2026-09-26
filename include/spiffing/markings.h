@@ -19,6 +19,9 @@ namespace Spiffing {
         Marking const * marking(std::string const & langTag) const;
         void marking(std::unique_ptr<Marking> && m);
         [[nodiscard]] std::set<std::string> locales() const;
+        [[nodiscard]] std::map<std::string, std::unique_ptr<Marking>> const & markings() const {
+            return m_marking;
+        }
     private:
         std::map<std::string, std::unique_ptr<Marking>> m_marking;
     };

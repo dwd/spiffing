@@ -46,6 +46,27 @@ namespace Spiffing {
         Lacv const & lacv() const {
           return m_lacv;
         }
+        [[nodiscard]] size_t ordinal() const {
+          return m_ordinal;
+        }
+        [[nodiscard]] bool obsolete() const {
+          return m_obsolete;
+        }
+        void obsolete(bool o) {
+          m_obsolete = o;
+        }
+        [[nodiscard]] std::set<lacv_t> const & excludedClasses() const {
+          return m_excludedClass;
+        }
+        [[nodiscard]] std::set<std::unique_ptr<CategoryGroup>> const & requiredCategories() const {
+          return m_required;
+        }
+        [[nodiscard]] std::set<std::unique_ptr<CategoryData>> const & excludedCategories() const {
+          return m_excluded;
+        }
+        [[nodiscard]] std::multimap<std::string, std::shared_ptr<EquivCat>> const & encryptEquivs() const {
+          return m_encryptEquivs;
+        }
         bool operator <(Category const & other) const {
           return m_ordinal < other.m_ordinal;
         }
@@ -75,6 +96,7 @@ namespace Spiffing {
         std::string m_name;
         Tag & m_tag;
         size_t m_ordinal;
+        bool m_obsolete{false};
         std::set<lacv_t> m_excludedClass;
         std::set<std::unique_ptr<CategoryGroup>> m_required;
         std::set<std::unique_ptr<CategoryData>> m_excluded;

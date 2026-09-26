@@ -38,8 +38,14 @@ namespace Spiffing {
         void compile();
         std::unique_ptr<Label> create() const;
         bool matches(Label const &) const;
-        std::string const & policy_id() const {
+        [[nodiscard]] std::string const & policy_id() const {
             return m_policy_id;
+        }
+        [[nodiscard]] lacv_t lacv() const {
+            return m_class;
+        }
+        [[nodiscard]] std::set<std::unique_ptr<CategoryGroup>> const & requiredCategories() const {
+            return m_reqs;
         }
     private:
         std::string const m_policy_id;

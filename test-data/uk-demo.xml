@@ -38,10 +38,6 @@
                     </markingData>
                     <excludedClass>SECRET</excludedClass>
                     <excludedClass>TOP SECRET</excludedClass>
-                    <requiredCategory operation="onlyOne">
-                        <categoryGroup tagSetRef="Sensitive Descriptors" tagType="restrictive" all="true"/>
-                        <categoryGroup tagSetRef="Sensitive Descriptors" tagType="tagType7" all="true"/>
-                    </requiredCategory>
                 </tagCategory>
             </securityCategoryTag>
         </securityCategoryTagSet>

@@ -67,6 +67,10 @@ namespace Spiffing {
       return m_sep = s;
     }
 
+    [[nodiscard]] std::list<std::pair<int, std::optional<std::string>>> const & phrases() const {
+      return m_phrase;
+    }
+
   private:
     std::string m_langTag;
     std::string m_prefix;

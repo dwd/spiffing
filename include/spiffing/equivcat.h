@@ -36,8 +36,20 @@ namespace Spiffing {
         EquivCat(std::string_view const & policy_id, std::string_view const & tagSetId, TagType tagType, Lacv lacv);
         explicit EquivCat(std::string_view const & policy_id); // discard
         void apply(Label &) const;
-        std::string const & policy_id() const {
+        [[nodiscard]] std::string const & policy_id() const {
             return m_policy_id;
+        }
+        [[nodiscard]] std::string const & tagSetId() const {
+            return m_tagSetId;
+        }
+        [[nodiscard]] TagType tagType() const {
+            return m_tagType;
+        }
+        [[nodiscard]] Lacv const & lacv() const {
+            return m_lacv;
+        }
+        [[nodiscard]] bool discard() const {
+            return m_discard;
         }
 
     private:

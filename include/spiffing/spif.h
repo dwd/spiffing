@@ -43,6 +43,8 @@ namespace Spiffing {
 		Spif(std::istream &, Format fmt);
 
 		void parse(std::string const &, Format fmt);
+		void write(Format fmt, std::string & output) const;
+		void write_xml(std::string & output) const;
 
 		bool acdf(Label const &, Clearance const &) const;
 		std::string displayMarking(Label const & l, MarkingCode location = MarkingCode::pageBottom) const {
@@ -72,6 +74,69 @@ namespace Spiffing {
 			return m_name;
 		}
 
+		[[nodiscard]] std::string const & schemaVersion() const {
+			return m_schemaVersion;
+		}
+		void schemaVersion(std::string_view const & v) {
+			m_schemaVersion = v;
+		}
+
+		[[nodiscard]] std::string const & version() const {
+			return m_version;
+		}
+		void version(std::string_view const & v) {
+			m_version = v;
+		}
+
+		[[nodiscard]] std::string const & creationDate() const {
+			return m_creationDate;
+		}
+		void creationDate(std::string_view const & d) {
+			m_creationDate = d;
+		}
+
+		[[nodiscard]] std::string const & originatorDN() const {
+			return m_originatorDN;
+		}
+		void originatorDN(std::string_view const & dn) {
+			m_originatorDN = dn;
+		}
+
+		[[nodiscard]] std::string const & keyIdentifier() const {
+			return m_keyIdentifier;
+		}
+		void keyIdentifier(std::string_view const & ki) {
+			m_keyIdentifier = ki;
+		}
+
+		[[nodiscard]] std::string const & defaultSecurityPolicyName() const {
+			return m_defaultSecPolicyName;
+		}
+		[[nodiscard]] std::string const & defaultSecurityPolicyId() const {
+			return m_defaultSecPolicyId;
+		}
+		void defaultSecurityPolicy(std::string_view const & name, std::string_view const & id) {
+			m_defaultSecPolicyName = name;
+			m_defaultSecPolicyId = id;
+		}
+
+		[[nodiscard]] std::map<std::string, std::string> const & equivalentPolicies() const {
+			return m_equivPolicies;
+		}
+		[[nodiscard]] std::multimap<std::string, std::unique_ptr<CategoryGroup>> const & equivalentRequirements() const {
+			return m_equivReqs;
+		}
+
+		[[nodiscard]] bool hasMarkings() const {
+			return m_markings != nullptr;
+		}
+		[[nodiscard]] Markings const & markings() const {
+			return *m_markings;
+		}
+		void markings(std::unique_ptr<Markings> && m) {
+			m_markings = std::move(m);
+		}
+
 		[[nodiscard]] std::set<std::string> locales() const;
 		[[nodiscard]] std::vector<std::shared_ptr<Classification>> classifications() const;
 		[[nodiscard]] std::shared_ptr<Classification> defaultClassification() const;
@@ -97,6 +162,13 @@ namespace Spiffing {
 	private:
 		std::string m_name;
 		std::string m_oid;
+		std::string m_schemaVersion;
+		std::string m_version;
+		std::string m_creationDate;
+		std::string m_originatorDN;
+		std::string m_keyIdentifier;
+		std::string m_defaultSecPolicyName;
+		std::string m_defaultSecPolicyId;
 		std::string m_privilegeId; /* category syntax used in ASN clearances */
 		std::string m_rbacId;      /* category syntax used in ASN labels */
 		std::map<lacv_t,std::shared_ptr<Classification>> m_classifications;

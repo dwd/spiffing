@@ -40,6 +40,7 @@ SOFTWARE.
 #include <spiffing/equivcat.h>
 #include <tuple>
 #include <vector>
+#include <sstream>
 #include <algorithm>
 #include <spiffing/exceptions.h>
 
@@ -329,8 +330,12 @@ namespace {
 		}
 		cls->markings(parseMarkings(classification));
 		auto color_a = classification->first_attribute("color");
-		if (color_a && color_a->value().empty()) {
+		if (color_a && !color_a->value().empty()) {
 			cls->fgcolour(color_a->value());
+		}
+		auto obsolete_a = classification->first_attribute("obsolete");
+		if (obsolete_a && std::string_view(obsolete_a->value()) == "true") {
+			cls->obsolete(true);
 		}
 		return cls;
 	}
@@ -377,11 +382,19 @@ namespace {
 				}
 			}
 			std::shared_ptr<Tag> t = std::make_shared<Tag>(*ts, tagType, t7enc, tagName_a->value());
+			auto single_a = tag->first_attribute("singleSelection");
+			if (single_a && std::string_view(single_a->value()) == "true") {
+				t->singleSelection(true);
+			}
 			ts->addTag(t);
 			t->markings(parseMarkings(tag));
 			for (auto cat = tag->first_node("tagCategory"); cat; cat = cat->next_sibling("tagCategory")) {
 				Lacv lacv = parseLacv(cat->first_attribute("lacv"));
 				std::shared_ptr<Category> c = std::make_shared<Category>(*t, cat->first_attribute("name")->value(), lacv, ordinal++);
+				auto cat_obsolete_a = cat->first_attribute("obsolete");
+				if (cat_obsolete_a && std::string_view(cat_obsolete_a->value()) == "true") {
+					c->obsolete(true);
+				}
 				parseExcludedClass(cat, c, classNames);
 				t->addCategory(c);
 				for (auto reqnode = cat->first_node("requiredCategory"); reqnode; reqnode = reqnode->next_sibling("requiredCategory")) {
@@ -418,6 +431,26 @@ void Spif::parse(std::string const & s, Format fmt) {
 	if (std::string("SPIF") != node->name()) {
 		throw spif_error("Not a spif");
 	}
+	auto schemaVersion = node->first_attribute("schemaVersion");
+	if (schemaVersion) {
+		m_schemaVersion = schemaVersion->value();
+	}
+	auto version = node->first_attribute("version");
+	if (version) {
+		m_version = version->value();
+	}
+	auto creationDate = node->first_attribute("creationDate");
+	if (creationDate) {
+		m_creationDate = creationDate->value();
+	}
+	auto originatorDN = node->first_attribute("originatorDN");
+	if (originatorDN) {
+		m_originatorDN = originatorDN->value();
+	}
+	auto keyIdentifier = node->first_attribute("keyIdentifier");
+	if (keyIdentifier) {
+		m_keyIdentifier = keyIdentifier->value();
+	}
 	auto rbacId = node->first_attribute("rbacId");
 	if (rbacId && !rbacId->value().empty()) {
 		m_rbacId = rbacId->value();
@@ -429,6 +462,13 @@ void Spif::parse(std::string const & s, Format fmt) {
 		m_privilegeId = privilegeId->value();
 	} else {
 		m_privilegeId = OID::NATO;
+	}
+	auto defaultSecPolicy = node->first_node("defaultSecurityPolicyId");
+	if (defaultSecPolicy) {
+		auto dname = defaultSecPolicy->first_attribute("name");
+		auto did = defaultSecPolicy->first_attribute("id");
+		if (dname) m_defaultSecPolicyName = dname->value();
+		if (did) m_defaultSecPolicyId = did->value();
 	}
 	auto securityPolicyId = node->first_node("securityPolicyId");
 	if (securityPolicyId) {
@@ -769,5 +809,358 @@ void Spif::encrypt(Label & label) const {
 	auto end = m_equivReqs.upper_bound(label.policy_id());
 	for (auto i = m_equivReqs.lower_bound(label.policy_id()); i != end; ++i) {
 		(*i).second->fixup(label);
+	}
+}
+
+namespace {
+	std::string escapeXml(std::string_view const & str) {
+		std::string res;
+		res.reserve(str.size());
+		for (char c : str) {
+			switch (c) {
+				case '&': res += "&amp;"; break;
+				case '<': res += "&lt;"; break;
+				case '>': res += "&gt;"; break;
+				case '"': res += "&quot;"; break;
+				case '\'': res += "&apos;"; break;
+				default: res += c; break;
+			}
+		}
+		return res;
+	}
+
+	std::string tagTypeToXmlAttrs(TagType tt) {
+		switch (tt) {
+			case TagType::permissive:
+				return "tagType=\"permissive\"";
+			case TagType::restrictive:
+				return "tagType=\"restrictive\"";
+			case TagType::enumeratedPermissive:
+				return "tagType=\"enumerated\" enumType=\"permissive\"";
+			case TagType::enumeratedRestrictive:
+				return "tagType=\"enumerated\" enumType=\"restrictive\"";
+			case TagType::informative:
+				return "tagType=\"tagType7\"";
+		}
+		return "tagType=\"tagType7\"";
+	}
+
+	std::string operationTypeToString(OperationType op) {
+		switch (op) {
+			case OperationType::onlyOne: return "onlyOne";
+			case OperationType::oneOrMore: return "oneOrMore";
+			case OperationType::all: return "all";
+		}
+		return "all";
+	}
+
+	void writeCategoryDataXml(std::ostream & os, CategoryData const & cd, std::string const & elemName, std::string const & indent) {
+		os << indent << "<" << elemName << " tagSetRef=\"" << escapeXml(cd.tagSetRef()) << "\" " << tagTypeToXmlAttrs(cd.tagType());
+		if (cd.all()) {
+			os << " all=\"true\"/>\n";
+		} else {
+			os << " lacv=\"" << escapeXml(cd.lacv().toString()) << "\"/>\n";
+		}
+	}
+
+	void writeCategoryGroupXml(std::ostream & os, CategoryGroup const & cg, std::string const & indent) {
+		os << indent << "<requiredCategory operation=\"" << operationTypeToString(cg.operationType()) << "\">\n";
+		for (auto const & cd : cg.categoryData()) {
+			writeCategoryDataXml(os, *cd, "categoryGroup", indent + "    ");
+		}
+		os << indent << "</requiredCategory>\n";
+	}
+
+	void writeMarkingsXml(std::ostream & os, Markings const & markings, std::string const & indent) {
+		bool hasQualifiers = false;
+		for (auto const & pair : markings.markings()) {
+			auto const & m = pair.second;
+			if (!m->prefix().empty() || !m->suffix().empty() || !m->sep().empty()) {
+				hasQualifiers = true;
+				break;
+			}
+		}
+
+		if (hasQualifiers) {
+			os << indent << "<markingQualifier>\n";
+			for (auto const & pair : markings.markings()) {
+				auto const & langTag = pair.first;
+				auto const & m = pair.second;
+				std::string langAttr = langTag.empty() ? "" : " xml:lang=\"" + escapeXml(langTag) + "\"";
+				if (!m->prefix().empty()) {
+					os << indent << "    <qualifier" << langAttr << " markingQualifier=\"" << escapeXml(m->prefix()) << "\" qualifierCode=\"prefix\"/>\n";
+				}
+				if (!m->sep().empty()) {
+					os << indent << "    <qualifier" << langAttr << " markingQualifier=\"" << escapeXml(m->sep()) << "\" qualifierCode=\"separator\"/>\n";
+				}
+				if (!m->suffix().empty()) {
+					os << indent << "    <qualifier" << langAttr << " markingQualifier=\"" << escapeXml(m->suffix()) << "\" qualifierCode=\"suffix\"/>\n";
+				}
+			}
+			os << indent << "</markingQualifier>\n";
+		}
+
+		for (auto const & pair : markings.markings()) {
+			auto const & langTag = pair.first;
+			auto const & m = pair.second;
+			std::string langAttr = langTag.empty() ? "" : " xml:lang=\"" + escapeXml(langTag) + "\"";
+			for (auto const & phr : m->phrases()) {
+				int loc = phr.first;
+				auto const & opt_p = phr.second;
+				os << indent << "<markingData" << langAttr;
+				if (opt_p.has_value()) {
+					os << " phrase=\"" << escapeXml(*opt_p) << "\"";
+				}
+				os << ">\n";
+				if ((loc & (MarkingCode::pageTop | MarkingCode::pageBottom)) == (MarkingCode::pageTop | MarkingCode::pageBottom)) {
+					os << indent << "    <code>pageTopBottom</code>\n";
+				} else {
+					if (loc & MarkingCode::pageTop) {
+						os << indent << "    <code>pageTop</code>\n";
+					}
+					if (loc & MarkingCode::pageBottom) {
+						os << indent << "    <code>pageBottom</code>\n";
+					}
+				}
+				if (loc & MarkingCode::noMarkingDisplay) {
+					os << indent << "    <code>noMarkingDisplay</code>\n";
+				}
+				if (loc & MarkingCode::noNameDisplay) {
+					os << indent << "    <code>noNameDisplay</code>\n";
+				}
+				if (loc & MarkingCode::suppressClassName) {
+					os << indent << "    <code>suppressClassName</code>\n";
+				}
+				if (loc & MarkingCode::replacePolicy) {
+					os << indent << "    <code>replacePolicy</code>\n";
+				}
+				if (loc & MarkingCode::documentStart) {
+					os << indent << "    <code>documentStart</code>\n";
+				}
+				if (loc & MarkingCode::documentEnd) {
+					os << indent << "    <code>documentEnd</code>\n";
+				}
+				os << indent << "</markingData>\n";
+			}
+		}
+	}
+}
+
+void Spif::write_xml(std::string & output) const {
+	std::ostringstream os;
+	os << "<SPIF xmlns=\"http://www.xmlspif.org/spif\"";
+	if (!m_schemaVersion.empty()) {
+		os << "\n      schemaVersion=\"" << escapeXml(m_schemaVersion) << "\"";
+	}
+	if (!m_version.empty()) {
+		os << "\n      version=\"" << escapeXml(m_version) << "\"";
+	}
+	if (!m_creationDate.empty()) {
+		os << "\n      creationDate=\"" << escapeXml(m_creationDate) << "\"";
+	}
+	if (!m_originatorDN.empty()) {
+		os << "\n      originatorDN=\"" << escapeXml(m_originatorDN) << "\"";
+	}
+	if (!m_keyIdentifier.empty()) {
+		os << "\n      keyIdentifier=\"" << escapeXml(m_keyIdentifier) << "\"";
+	}
+	if (!m_rbacId.empty()) {
+		os << "\n      rbacId=\"" << escapeXml(m_rbacId) << "\"";
+	}
+	if (!m_privilegeId.empty()) {
+		os << "\n      privilegeId=\"" << escapeXml(m_privilegeId) << "\"";
+	}
+	os << ">\n";
+
+	if (!m_defaultSecPolicyName.empty() || !m_defaultSecPolicyId.empty()) {
+		os << "    <defaultSecurityPolicyId name=\"" << escapeXml(m_defaultSecPolicyName) << "\" id=\"" << escapeXml(m_defaultSecPolicyId) << "\"/>\n";
+	}
+
+	os << "    <securityPolicyId name=\"" << escapeXml(m_name) << "\" id=\"" << escapeXml(m_oid) << "\"/>\n";
+
+	if (!m_equivPolicies.empty()) {
+		os << "    <equivalentPolicies>\n";
+		for (auto const & eq : m_equivPolicies) {
+			auto const & name = eq.first;
+			auto const & id = eq.second;
+			auto range = m_equivReqs.equal_range(id);
+			if (range.first == range.second) {
+				os << "        <equivalentPolicy name=\"" << escapeXml(name) << "\" id=\"" << escapeXml(id) << "\"/>\n";
+			} else {
+				os << "        <equivalentPolicy name=\"" << escapeXml(name) << "\" id=\"" << escapeXml(id) << "\">\n";
+				for (auto it = range.first; it != range.second; ++it) {
+					writeCategoryGroupXml(os, *it->second, "            ");
+				}
+				os << "        </equivalentPolicy>\n";
+			}
+		}
+		os << "    </equivalentPolicies>\n";
+	}
+
+	auto clsList = classifications();
+	if (!clsList.empty()) {
+		os << "    <securityClassifications>\n";
+		for (auto const & cls : clsList) {
+			os << "        <securityClassification name=\"" << escapeXml(cls->name())
+			   << "\" lacv=\"" << cls->lacv()
+			   << "\" hierarchy=\"" << cls->hierarchy() << "\"";
+			if (!cls->fgcolour().empty()) {
+				os << " color=\"" << escapeXml(cls->fgcolour()) << "\"";
+			}
+			if (cls->obsolete()) {
+				os << " obsolete=\"true\"";
+			}
+
+			std::set<std::string> targetPolicies;
+			for (auto const & pair : cls->equivEncrypt()) targetPolicies.insert(pair.first);
+			for (auto const & pair : cls->equivDecrypt()) targetPolicies.insert(pair.first);
+
+			bool hasChildren = !targetPolicies.empty() || !cls->requiredCategoryGroups().empty() || cls->hasMarkings();
+			if (!hasChildren) {
+				os << "/>\n";
+			} else {
+				os << ">\n";
+				for (auto const & targetPolicyOid : targetPolicies) {
+					bool inEncrypt = cls->equivEncrypt().count(targetPolicyOid) > 0;
+					bool inDecrypt = cls->equivDecrypt().count(targetPolicyOid) > 0;
+					std::string applied = (inEncrypt && inDecrypt) ? "both" : (inEncrypt ? "encrypt" : "decrypt");
+					auto const & equiv = inEncrypt ? cls->equivEncrypt().find(targetPolicyOid)->second : cls->equivDecrypt().find(targetPolicyOid)->second;
+
+					std::string policyRef = targetPolicyOid;
+					for (auto const & eq : m_equivPolicies) {
+						if (eq.second == targetPolicyOid) {
+							policyRef = eq.first;
+							break;
+						}
+					}
+
+					if (equiv->requiredCategories().empty()) {
+						os << "            <equivalentClassification policyRef=\"" << escapeXml(policyRef)
+						   << "\" lacv=\"" << equiv->lacv()
+						   << "\" applied=\"" << applied << "\"/>\n";
+					} else {
+						os << "            <equivalentClassification policyRef=\"" << escapeXml(policyRef)
+						   << "\" lacv=\"" << equiv->lacv()
+						   << "\" applied=\"" << applied << "\">\n";
+						for (auto const & req : equiv->requiredCategories()) {
+							writeCategoryGroupXml(os, *req, "                ");
+						}
+						os << "            </equivalentClassification>\n";
+					}
+				}
+
+				for (auto const & req : cls->requiredCategoryGroups()) {
+					writeCategoryGroupXml(os, *req, "            ");
+				}
+
+				if (cls->hasMarkings()) {
+					writeMarkingsXml(os, cls->markings(), "            ");
+				}
+
+				os << "        </securityClassification>\n";
+			}
+		}
+		os << "    </securityClassifications>\n";
+	}
+
+	auto tsList = tagSets();
+	if (!tsList.empty()) {
+		os << "    <securityCategoryTagSets>\n";
+		for (auto const & ts : tsList) {
+			os << "        <securityCategoryTagSet name=\"" << escapeXml(ts->name()) << "\" id=\"" << escapeXml(ts->id()) << "\">\n";
+			if (ts->hasMarkings()) {
+				writeMarkingsXml(os, ts->markings(), "            ");
+			}
+
+			for (auto const & tag : ts->tags()) {
+				os << "            <securityCategoryTag name=\"" << escapeXml(tag->name()) << "\" " << tagTypeToXmlAttrs(tag->tagType());
+				if (tag->tagType() == TagType::informative) {
+					if (tag->informativeEncoding() == InformativeEncoding::bitSet) {
+						os << " tag7Encoding=\"bitSetAttributes\"";
+					} else {
+						os << " tag7Encoding=\"securityAttributes\"";
+					}
+				}
+				if (tag->singleSelection()) {
+					os << " singleSelection=\"true\"";
+				}
+				os << ">\n";
+
+				for (auto const & cat : tag->categories()) {
+					os << "                <tagCategory name=\"" << escapeXml(cat->name()) << "\" lacv=\"" << escapeXml(cat->lacv().toString()) << "\"";
+					if (cat->obsolete()) {
+						os << " obsolete=\"true\"";
+					}
+
+					bool catHasChildren = cat->hasMarkings() || !cat->excludedClasses().empty() || !cat->requiredCategories().empty() || !cat->excludedCategories().empty() || !cat->encryptEquivs().empty();
+					if (!catHasChildren) {
+						os << "/>\n";
+					} else {
+						os << ">\n";
+						if (cat->hasMarkings()) {
+							writeMarkingsXml(os, cat->markings(), "                    ");
+						}
+						for (auto const & exLacv : cat->excludedClasses()) {
+							std::string exClassName;
+							auto it = m_classifications.find(exLacv);
+							if (it != m_classifications.end()) {
+								exClassName = it->second->name();
+							} else {
+								exClassName = std::to_string(exLacv);
+							}
+							os << "                    <excludedClass>" << escapeXml(exClassName) << "</excludedClass>\n";
+						}
+						for (auto const & req : cat->requiredCategories()) {
+							writeCategoryGroupXml(os, *req, "                    ");
+						}
+						for (auto const & exc : cat->excludedCategories()) {
+							writeCategoryDataXml(os, *exc, "excludedCategory", "                    ");
+						}
+						for (auto const & pair : cat->encryptEquivs()) {
+							auto const & eqCat = pair.second;
+							std::string policyRef = eqCat->policy_id();
+							for (auto const & eq : m_equivPolicies) {
+								if (eq.second == eqCat->policy_id()) {
+									policyRef = eq.first;
+									break;
+								}
+							}
+							os << "                    <equivalentSecCategoryTag policyRef=\"" << escapeXml(policyRef)
+							   << "\" tagSetId=\"" << escapeXml(eqCat->tagSetId())
+							   << "\" " << tagTypeToXmlAttrs(eqCat->tagType());
+							if (eqCat->discard()) {
+								os << " lacv=\"\" applied=\"encrypt\" action=\"discard\"/>\n";
+							} else {
+								os << " lacv=\"" << escapeXml(eqCat->lacv().toString()) << "\" applied=\"encrypt\"/>\n";
+							}
+						}
+						os << "                </tagCategory>\n";
+					}
+				}
+
+				if (tag->hasMarkings()) {
+					writeMarkingsXml(os, tag->markings(), "                ");
+				}
+
+				os << "            </securityCategoryTag>\n";
+			}
+			os << "        </securityCategoryTagSet>\n";
+		}
+		os << "    </securityCategoryTagSets>\n";
+	}
+
+	if (m_markings) {
+		writeMarkingsXml(os, *m_markings, "    ");
+	}
+
+	os << "</SPIF>\n";
+	output = os.str();
+}
+
+void Spif::write(Format fmt, std::string & output) const {
+	if (fmt == Format::XML) {
+		write_xml(output);
+	} else {
+		throw spif_error("Unsupported export format for SPIF");
 	}
 }
