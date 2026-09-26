@@ -28,6 +28,7 @@ SOFTWARE.
 #include <spiffing/tagset.h>
 #include <spiffing/tag.h>
 #include <spiffing/category.h>
+#include <spiffing/clearance.h>
 #include <fstream>
 
 using namespace Spiffing;
@@ -291,4 +292,131 @@ TEST(SpifTest, XmlSpifRoundtripFoodPolicy) {
     auto tasteTs2 = spif2.tagSetLookupByName("Taste Sensations");
     auto choc2 = tasteTs2->categoryLookup(TagType::permissive, "Chocolate");
     EXPECT_EQ(choc1->excludedClasses().size(), choc2->excludedClasses().size());
+}
+
+TEST(SpifTest, XmlSpifFilteredByClearance_RestrictiveOmission) {
+    auto spif = std::make_shared<Spif>(sample_spif, Format::XML);
+    // Clearance with WHITE (10) and Cat1 (permissive), but without Cat2 (restrictive)
+    Clearance clr(spif);
+    clr.addClassification(10);
+    auto cat1 = spif->tagSetLookupByName("TagSet1")->categoryLookup(TagType::permissive, "Cat1");
+    clr.addCategory(cat1);
+
+    std::string outXml;
+    spif->write(Format::XML, outXml, clr);
+
+    Spif filteredSpif(outXml, Format::XML);
+    // TagSet1 (permissive Cat1) should be present
+    EXPECT_EQ(filteredSpif.tagSets().size(), 1u);
+    EXPECT_NO_THROW((void)filteredSpif.tagSetLookupByName("TagSet1"));
+    // TagSet2 (restrictive Cat2) should be elided
+    EXPECT_THROW((void)filteredSpif.tagSetLookupByName("TagSet2"), std::exception);
+}
+
+TEST(SpifTest, XmlSpifFilteredByClearance_PermissiveIncludedInFull) {
+    std::ifstream f("test-data/uk-demo.xml");
+    ASSERT_TRUE(f.good());
+    std::string xml((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    auto spif = std::make_shared<Spif>(xml, Format::XML);
+
+    // Clearance with SECRET (4) and only UK (permissive lacv 0) from National Caveats
+    Clearance clr(spif);
+    clr.addClassification(4);
+    auto ukCat = spif->tagSetLookupByName("National Caveats")->categoryLookup(TagType::permissive, "UK");
+    clr.addCategory(ukCat);
+
+    std::string outXml;
+    spif->write(Format::XML, outXml, clr);
+
+    Spif filteredSpif(outXml, Format::XML);
+    auto ts = filteredSpif.tagSetLookupByName("National Caveats");
+    ASSERT_NE(ts, nullptr);
+    auto tag = ts->tags()[0];
+    EXPECT_EQ(tag->name(), "Eyes Only");
+    // All 4 permissive categories (UK, US, NATO, EU) should be included in full
+    EXPECT_EQ(tag->categories().size(), 4u);
+}
+
+TEST(SpifTest, XmlSpifFilteredByClearance_ExcludedClassElision) {
+    std::ifstream f("test-data/uk-demo.xml");
+    ASSERT_TRUE(f.good());
+    std::string xml((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    auto spif = std::make_shared<Spif>(xml, Format::XML);
+
+    // Eyes Only categories (UK, US, NATO, EU) exclude OFFICIAL (10).
+    // Clearance with ONLY OFFICIAL (10) and UK category.
+    Clearance clr(spif);
+    clr.addClassification(10);
+    auto ukCat = spif->tagSetLookupByName("National Caveats")->categoryLookup(TagType::permissive, "UK");
+    clr.addCategory(ukCat);
+
+    std::string outXml;
+    spif->write(Format::XML, outXml, clr);
+
+    Spif filteredSpif(outXml, Format::XML);
+    // National Caveats should be completely elided because all its categories exclude OFFICIAL
+    EXPECT_THROW((void)filteredSpif.tagSetLookupByName("National Caveats"), std::exception);
+}
+
+TEST(SpifTest, XmlSpifFilteredByClearance_RequiredCategoryCascadeElision) {
+    std::ifstream f("test-data/uk-demo.xml");
+    ASSERT_TRUE(f.good());
+    std::string xml((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    auto spif = std::make_shared<Spif>(xml, Format::XML);
+
+    // SENSITIVE (restrictive) is required by COMMERCIAL, PERSONAL, and LOCSEN.
+    // SENSITIVE excludes SECRET (4) and TOP SECRET (5).
+    // If clearance has SECRET (4) and SENSITIVE in clearance:
+    // SENSITIVE is elided due to excludedClass SECRET.
+    // Consequently COMMERCIAL, PERSONAL, and LOCSEN should also be elided.
+    Clearance clr(spif);
+    clr.addClassification(4);
+    auto sensCat = spif->tagSetLookupByName("Sensitive")->categoryLookup(TagType::restrictive, "SENSITIVE");
+    clr.addCategory(sensCat);
+
+    std::string outXml;
+    spif->write(Format::XML, outXml, clr);
+
+    Spif filteredSpif(outXml, Format::XML);
+    // Sensitive and Sensitive Descriptors should both be elided
+    EXPECT_THROW((void)filteredSpif.tagSetLookupByName("Sensitive"), std::exception);
+    EXPECT_THROW((void)filteredSpif.tagSetLookupByName("Sensitive Descriptors"), std::exception);
+    // Informative Codewords (DYNAMO) has no excluded classes or required categories, so it remains
+    auto cwTs = filteredSpif.tagSetLookupByName("Codewords");
+    ASSERT_NE(cwTs, nullptr);
+    EXPECT_EQ(cwTs->tags().size(), 1u);
+    EXPECT_EQ(cwTs->tags()[0]->name(), "Informative Codewords");
+}
+
+TEST(SpifTest, XmlSpifFilteredByClearance_RetainRequiredWhenPrerequisitePresent) {
+    std::ifstream f("test-data/uk-demo.xml");
+    ASSERT_TRUE(f.good());
+    std::string xml((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    auto spif = std::make_shared<Spif>(xml, Format::XML);
+
+    // Clearance with OFFICIAL (10) and SENSITIVE (restrictive):
+    // OFFICIAL is not excluded by SENSITIVE.
+    // SENSITIVE is restrictive and present in clearance -> SENSITIVE is retained.
+    // COMMERCIAL and PERSONAL require SENSITIVE -> retained.
+    // LOCSEN (restrictive) is not in clearance -> LOCSEN elided.
+    Clearance clr(spif);
+    clr.addClassification(10);
+    auto sensCat = spif->tagSetLookupByName("Sensitive")->categoryLookup(TagType::restrictive, "SENSITIVE");
+    clr.addCategory(sensCat);
+
+    std::string outXml;
+    spif->write(Format::XML, outXml, clr);
+
+    Spif filteredSpif(outXml, Format::XML);
+    auto sensTs = filteredSpif.tagSetLookupByName("Sensitive");
+    ASSERT_NE(sensTs, nullptr);
+    EXPECT_EQ(sensTs->tags().size(), 1u);
+    EXPECT_EQ(sensTs->tags()[0]->categories().size(), 1u);
+    EXPECT_EQ(sensTs->tags()[0]->categories()[0]->name(), "SENSITIVE");
+
+    auto descTs = filteredSpif.tagSetLookupByName("Sensitive Descriptors");
+    ASSERT_NE(descTs, nullptr);
+    ASSERT_EQ(descTs->tags().size(), 1u);
+    EXPECT_EQ(descTs->tags()[0]->name(), "Informative Sensitive Descriptors");
+    EXPECT_EQ(descTs->tags()[0]->categories().size(), 2u);
 }

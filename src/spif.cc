@@ -944,9 +944,123 @@ namespace {
 			}
 		}
 	}
+
+	std::set<CategoryRef> filterCategoriesByClearance(Spif const & spif, Clearance const & clearance) {
+		// 1. Initial candidate inclusion based on tag type and presence in clearance:
+		// - Permissive: included in full if ANY category item is mentioned in clearance.
+		// - Restrictive: elided if not mentioned in clearance.
+		// - Informative: initially included.
+		std::set<CategoryRef> candidateCats;
+		for (auto const & ts : spif.tagSets()) {
+			for (auto const & tag : ts->tags()) {
+				if (tag->tagType() == TagType::permissive || tag->tagType() == TagType::enumeratedPermissive) {
+					bool anyMentioned = false;
+					for (auto const & cat : tag->categories()) {
+						if (clearance.hasCategory(cat)) {
+							anyMentioned = true;
+							break;
+						}
+					}
+					if (anyMentioned) {
+						for (auto const & cat : tag->categories()) {
+							candidateCats.insert(cat);
+						}
+					}
+				} else if (tag->tagType() == TagType::restrictive || tag->tagType() == TagType::enumeratedRestrictive) {
+					for (auto const & cat : tag->categories()) {
+						if (clearance.hasCategory(cat)) {
+							candidateCats.insert(cat);
+						}
+					}
+				} else {
+					for (auto const & cat : tag->categories()) {
+						candidateCats.insert(cat);
+					}
+				}
+			}
+		}
+
+		// 2. Excluded classification filtering:
+		// "If a clearance does not contain at least one classification which is not excluded for a tagCategory, the tagCategory should be elided."
+		std::set<CategoryRef> retained;
+		for (auto const & catRef : candidateCats) {
+			bool hasNonExcludedClass = false;
+			for (auto clsLacv : clearance.classifications()) {
+				if (catRef->excludedClasses().find(clsLacv) == catRef->excludedClasses().end()) {
+					hasNonExcludedClass = true;
+					break;
+				}
+			}
+			if (hasNonExcludedClass) {
+				retained.insert(catRef);
+			}
+		}
+
+		// 3. Cascading requiredCategory check:
+		// "A tagCategory with a requiredCategory which is elided should itself be elided."
+		bool changed = true;
+		while (changed) {
+			changed = false;
+			std::set<CategoryRef> toElide;
+			for (auto const & catRef : retained) {
+				bool allReqsSatisfied = true;
+				for (auto const & reqGroup : catRef->requiredCategories()) {
+					size_t matchesCount = 0;
+					for (auto const & cd : reqGroup->categoryData()) {
+						bool cdSatisfied = false;
+						for (auto const & targetCat : cd->categories()) {
+							if (retained.find(targetCat) != retained.end()) {
+								cdSatisfied = true;
+								break;
+							}
+						}
+						if (cdSatisfied) {
+							++matchesCount;
+						}
+					}
+
+					bool groupSatisfied = false;
+					switch (reqGroup->operationType()) {
+						case OperationType::all:
+							groupSatisfied = (matchesCount == reqGroup->categoryData().size());
+							break;
+						case OperationType::oneOrMore:
+							groupSatisfied = (matchesCount > 0);
+							break;
+						case OperationType::onlyOne:
+							groupSatisfied = (matchesCount == 1);
+							break;
+					}
+					if (!groupSatisfied) {
+						allReqsSatisfied = false;
+						break;
+					}
+				}
+				if (!allReqsSatisfied) {
+					toElide.insert(catRef);
+				}
+			}
+			if (!toElide.empty()) {
+				for (auto const & catRef : toElide) {
+					retained.erase(catRef);
+				}
+				changed = true;
+			}
+		}
+
+		return retained;
+	}
 }
 
 void Spif::write_xml(std::string & output) const {
+	write_xml(output, nullptr);
+}
+
+void Spif::write_xml(std::string & output, Clearance const & clearance) const {
+	write_xml(output, &clearance);
+}
+
+void Spif::write_xml(std::string & output, Clearance const * clearance) const {
 	std::ostringstream os;
 	os << "<SPIF xmlns=\"http://www.xmlspif.org/spif\"";
 	if (!m_schemaVersion.empty()) {
@@ -1063,16 +1177,50 @@ void Spif::write_xml(std::string & output) const {
 		os << "    </securityClassifications>\n";
 	}
 
+	std::set<CategoryRef> retained;
+	if (clearance) {
+		retained = filterCategoriesByClearance(*this, *clearance);
+	}
+
 	auto tsList = tagSets();
-	if (!tsList.empty()) {
+	std::vector<std::shared_ptr<TagSet>> visibleTagSets;
+	for (auto const & ts : tsList) {
+		bool hasVisibleTag = false;
+		for (auto const & tag : ts->tags()) {
+			bool hasVisibleCat = false;
+			for (auto const & cat : tag->categories()) {
+				if (!clearance || retained.find(cat) != retained.end()) {
+					hasVisibleCat = true;
+					break;
+				}
+			}
+			if (hasVisibleCat) {
+				hasVisibleTag = true;
+				break;
+			}
+		}
+		if (hasVisibleTag) {
+			visibleTagSets.push_back(ts);
+		}
+	}
+
+	if (!visibleTagSets.empty()) {
 		os << "    <securityCategoryTagSets>\n";
-		for (auto const & ts : tsList) {
+		for (auto const & ts : visibleTagSets) {
 			os << "        <securityCategoryTagSet name=\"" << escapeXml(ts->name()) << "\" id=\"" << escapeXml(ts->id()) << "\">\n";
 			if (ts->hasMarkings()) {
 				writeMarkingsXml(os, ts->markings(), "            ");
 			}
 
 			for (auto const & tag : ts->tags()) {
+				std::vector<std::shared_ptr<Category>> visibleCats;
+				for (auto const & cat : tag->categories()) {
+					if (!clearance || retained.find(cat) != retained.end()) {
+						visibleCats.push_back(cat);
+					}
+				}
+				if (visibleCats.empty()) continue;
+
 				os << "            <securityCategoryTag name=\"" << escapeXml(tag->name()) << "\" " << tagTypeToXmlAttrs(tag->tagType());
 				if (tag->tagType() == TagType::informative) {
 					if (tag->informativeEncoding() == InformativeEncoding::bitSet) {
@@ -1086,7 +1234,7 @@ void Spif::write_xml(std::string & output) const {
 				}
 				os << ">\n";
 
-				for (auto const & cat : tag->categories()) {
+				for (auto const & cat : visibleCats) {
 					os << "                <tagCategory name=\"" << escapeXml(cat->name()) << "\" lacv=\"" << escapeXml(cat->lacv().toString()) << "\"";
 					if (cat->obsolete()) {
 						os << " obsolete=\"true\"";
@@ -1158,8 +1306,16 @@ void Spif::write_xml(std::string & output) const {
 }
 
 void Spif::write(Format fmt, std::string & output) const {
+	write(fmt, output, nullptr);
+}
+
+void Spif::write(Format fmt, std::string & output, Clearance const & clearance) const {
+	write(fmt, output, &clearance);
+}
+
+void Spif::write(Format fmt, std::string & output, Clearance const * clearance) const {
 	if (fmt == Format::XML) {
-		write_xml(output);
+		write_xml(output, clearance);
 	} else {
 		throw spif_error("Unsupported export format for SPIF");
 	}

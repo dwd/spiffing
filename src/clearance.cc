@@ -47,6 +47,20 @@ Spiffing::Clearance::Clearance(std::string const & clearance, Spiffing::Format f
 	parse(clearance, fmt);
 }
 
+Spiffing::Clearance::Clearance(std::shared_ptr<Spif> const & policy)
+: m_policy(policy), m_policy_id(policy ? policy->policy_id() : "") {
+}
+
+void Spiffing::Clearance::addClassification(lacv_t lacv) {
+	m_classList.insert(lacv);
+}
+
+void Spiffing::Clearance::addClassification(std::shared_ptr<Classification> const & cls) {
+	if (cls) {
+		m_classList.insert(cls->lacv());
+	}
+}
+
 void Spiffing::Clearance::addCategory(std::shared_ptr<Category> const & cat) {
 	m_cats.insert(cat);
 }

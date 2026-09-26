@@ -44,7 +44,11 @@ namespace Spiffing {
 
 		void parse(std::string const &, Format fmt);
 		void write(Format fmt, std::string & output) const;
+		void write(Format fmt, std::string & output, Clearance const & clearance) const;
+		void write(Format fmt, std::string & output, Clearance const * clearance) const;
 		void write_xml(std::string & output) const;
+		void write_xml(std::string & output, Clearance const & clearance) const;
+		void write_xml(std::string & output, Clearance const * clearance) const;
 
 		bool acdf(Label const &, Clearance const &) const;
 		std::string displayMarking(Label const & l, MarkingCode location = MarkingCode::pageBottom) const {

@@ -35,10 +35,13 @@ namespace Spiffing {
 	class Clearance {
 	public:
 		Clearance(std::string const & label, Format fmt);
+		explicit Clearance(std::shared_ptr<Spif> const & policy);
 		void parse(std::string const & label, Format fmt);
 		void write(Format fmt, std::string &) const;
 
 		bool hasClassification(lacv_t lacv) const;
+		void addClassification(lacv_t lacv);
+		void addClassification(std::shared_ptr<Classification> const & cls);
 		std::set<lacv_t> const & classifications() const {
 			return m_classList;
 		}
