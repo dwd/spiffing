@@ -313,7 +313,21 @@ void Label::parse_xml_nato(std::string const & label) {
 	xml_document<> doc;
 	doc.parse<0>(const_cast<char *>(tmp.c_str()));
 	auto org = doc.first_node();
-	if (std::string("originatorConfidentialityLabel") != org->name()) {
+	// ADatP-4774 defines originatorConfidentialityLabel,
+	// alternativeConfidentialityLabel and metadataConfidentialityLabel as
+	// three equally-typed global elements (plus a legacy
+	// ConfidentialityLabel element for backward compatibility) - see
+	// 4774-analysis.md section 3.7. Spiffing does not yet implement the
+	// alternative-label generation/selection semantics of 4774.4 (e.g.
+	// never overwriting the originator label, dominant-label selection), so
+	// all four root element names are simply parsed identically here; the
+	// caller has no way to tell which kind of label this was, which is a
+	// known, documented limitation rather than full support.
+	std::string rootName{org->name()};
+	if (rootName != "originatorConfidentialityLabel"
+			&& rootName != "alternativeConfidentialityLabel"
+			&& rootName != "metadataConfidentialityLabel"
+			&& rootName != "ConfidentialityLabel") {
 		throw label_error("Not a NATO originator label");
 	}
 	if (org->xmlns() != "urn:nato:stanag:4774:confidentialitymetadatalabel:1:0") {

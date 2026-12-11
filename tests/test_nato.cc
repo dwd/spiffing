@@ -216,6 +216,50 @@ TEST_F(NatoLabelTest, LookupsAreCaseInsensitive) {
 	EXPECT_THROW(tagSet->categoryLookup(TagType::permissive, "no-such-category"), std::exception);
 }
 
+TEST_F(NatoLabelTest, AcceptsAlternativeConfidentialityLabelRoot) {
+	// ADatP-4774 defines originatorConfidentialityLabel,
+	// alternativeConfidentialityLabel and metadataConfidentialityLabel as
+	// three equally-typed global elements, plus a legacy
+	// ConfidentialityLabel element; previously only
+	// originatorConfidentialityLabel was accepted (see 4774-analysis.md
+	// section 3.7). Full alternative-label generation/selection semantics
+	// (4774.4) are not implemented - this only verifies the alternate root
+	// element names are no longer rejected outright.
+	static const char * alt_label = R"(<alternativeConfidentialityLabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
+<ConfidentialityInformation>
+<PolicyIdentifier URI="urn:oid:1.3.26.1.3.1">NATO</PolicyIdentifier>
+<Classification>UNCLASSIFIED</Classification>
+</ConfidentialityInformation>
+</alternativeConfidentialityLabel>)";
+
+	Label label(alt_label, Format::ANY);
+	EXPECT_EQ(label.classification().name(), "UNCLASSIFIED");
+}
+
+TEST_F(NatoLabelTest, AcceptsMetadataConfidentialityLabelRoot) {
+	static const char * metadata_label = R"(<metadataConfidentialityLabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
+<ConfidentialityInformation>
+<PolicyIdentifier URI="urn:oid:1.3.26.1.3.1">NATO</PolicyIdentifier>
+<Classification>UNCLASSIFIED</Classification>
+</ConfidentialityInformation>
+</metadataConfidentialityLabel>)";
+
+	Label label(metadata_label, Format::ANY);
+	EXPECT_EQ(label.classification().name(), "UNCLASSIFIED");
+}
+
+TEST_F(NatoLabelTest, AcceptsLegacyConfidentialityLabelRoot) {
+	static const char * legacy_label = R"(<ConfidentialityLabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
+<ConfidentialityInformation>
+<PolicyIdentifier URI="urn:oid:1.3.26.1.3.1">NATO</PolicyIdentifier>
+<Classification>UNCLASSIFIED</Classification>
+</ConfidentialityInformation>
+</ConfidentialityLabel>)";
+
+	Label label(legacy_label, Format::ANY);
+	EXPECT_EQ(label.classification().name(), "UNCLASSIFIED");
+}
+
 TEST_F(NatoLabelTest, RejectsWrongRootElement) {
 	static const char * bad_label = R"(<notALabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
 <ConfidentialityInformation>
