@@ -176,6 +176,22 @@ TEST_F(NatoLabelTest, FabricatesRequiredMetadataWhenUnset) {
 	EXPECT_TRUE(reparsed.originatorID().empty());
 }
 
+TEST_F(NatoLabelTest, WritesCategoryUri) {
+	// Spec requires the Category element to carry a URI attribute identifying
+	// the tag set (see 4774-analysis.md section 3.2); write_xml_nato() used to
+	// leave this commented out entirely.
+	auto cls = m_spif->classificationLookup(1); // UNCLASSIFIED
+	auto tagSet = m_spif->tagSetLookupByName("Context");
+	auto nato = tagSet->categoryLookup(TagType::permissive, "NATO");
+
+	Label label(m_spif, cls->lacv());
+	label.addCategory(nato);
+
+	std::string output;
+	label.write(Format::NATO, output);
+	EXPECT_NE(output.find(R"(URI="urn:oid:1.3.26.1.4.4")"), std::string::npos);
+}
+
 TEST_F(NatoLabelTest, RejectsWrongRootElement) {
 	static const char * bad_label = R"(<notALabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
 <ConfidentialityInformation>

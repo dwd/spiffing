@@ -440,8 +440,8 @@ void Spiffing::Clearance::write_xml_nato(std::string & output) const {
 					throw clearance_error("Tagtype unimplemented!");
 			}
 			tag->append_attribute(doc.allocate_attribute("Type", p));
-			// Note: needs a temp string.
-			// tag->append_attribute(doc.allocate_attribute("URI", "urn:oid:" + cat->tag().tagSet().id().c_str()));
+			std::string tagUri{"urn:oid:" + cat->tag().tagSet().id()};
+			tag->append_attribute(doc.allocate_attribute("URI", doc.allocate_string(tagUri.c_str())));
 			tag->append_attribute(doc.allocate_attribute("TagName", cat->tag().tagSet().name()));
 			root->append_node(tag);
 		}
