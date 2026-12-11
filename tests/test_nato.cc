@@ -260,6 +260,36 @@ TEST_F(NatoLabelTest, AcceptsLegacyConfidentialityLabelRoot) {
 	EXPECT_EQ(label.classification().name(), "UNCLASSIFIED");
 }
 
+TEST_F(NatoLabelTest, RejectsCategoryWithIntegerValue) {
+	// The base schema technically permits IntegerValue as a Category child
+	// (a substitution-group artifact of GenericValue), but the spec text
+	// only allows GenericValue; previously this was silently ignored (see
+	// 4774-analysis.md section 3.8).
+	static const char * bad_label = R"(<originatorConfidentialityLabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
+<ConfidentialityInformation>
+<PolicyIdentifier URI="urn:oid:1.3.26.1.3.1">NATO</PolicyIdentifier>
+<Classification>UNCLASSIFIED</Classification>
+<Category TagName="Context" Type="PERMISSIVE">
+<IntegerValue>1</IntegerValue>
+</Category>
+</ConfidentialityInformation>
+</originatorConfidentialityLabel>)";
+	EXPECT_THROW(Label(bad_label, Format::ANY), std::exception);
+}
+
+TEST_F(NatoLabelTest, RejectsCategoryWithBitStringValue) {
+	static const char * bad_label = R"(<originatorConfidentialityLabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
+<ConfidentialityInformation>
+<PolicyIdentifier URI="urn:oid:1.3.26.1.3.1">NATO</PolicyIdentifier>
+<Classification>UNCLASSIFIED</Classification>
+<Category TagName="Context" Type="PERMISSIVE">
+<BitStringValue>10</BitStringValue>
+</Category>
+</ConfidentialityInformation>
+</originatorConfidentialityLabel>)";
+	EXPECT_THROW(Label(bad_label, Format::ANY), std::exception);
+}
+
 TEST_F(NatoLabelTest, RejectsWrongRootElement) {
 	static const char * bad_label = R"(<notALabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
 <ConfidentialityInformation>
@@ -336,4 +366,33 @@ TEST_F(NatoClearanceTest, ParsesAndRoundTripsConfidentialityMetadata) {
 	EXPECT_FALSE(reparsed.reviewDateTime().empty()); // fabricated from creation time
 	EXPECT_EQ(reparsed.originatorID(), "CN=Test Originator");
 	EXPECT_EQ(reparsed.privacyMark(), "UK EYES ONLY");
+}
+
+TEST_F(NatoClearanceTest, RejectsCategoryWithIntegerValue) {
+	// See the analogous NatoLabelTest.RejectsCategoryWithIntegerValue test;
+	// Clearance::parse_xml_nato has the same GenericValue-only loop and
+	// needed the same diagnostic (4774-analysis.md section 3.8).
+	static const char * bad_clearance = R"(<ConfidentialityClearance xmlns="urn:nato:stanag:4774:confidentialityclearance:1:0">
+<PolicyIdentifier xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0" URI="urn:oid:1.3.26.1.3.1">NATO</PolicyIdentifier>
+<ClassificationList>
+<Classification xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">UNCLASSIFIED</Classification>
+</ClassificationList>
+<Category xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0" Type="PERMISSIVE" TagName="Context">
+<IntegerValue>1</IntegerValue>
+</Category>
+</ConfidentialityClearance>)";
+	EXPECT_THROW(Clearance(bad_clearance, Format::ANY), std::exception);
+}
+
+TEST_F(NatoClearanceTest, RejectsCategoryWithBitStringValue) {
+	static const char * bad_clearance = R"(<ConfidentialityClearance xmlns="urn:nato:stanag:4774:confidentialityclearance:1:0">
+<PolicyIdentifier xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0" URI="urn:oid:1.3.26.1.3.1">NATO</PolicyIdentifier>
+<ClassificationList>
+<Classification xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">UNCLASSIFIED</Classification>
+</ClassificationList>
+<Category xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0" Type="PERMISSIVE" TagName="Context">
+<BitStringValue>10</BitStringValue>
+</Category>
+</ConfidentialityClearance>)";
+	EXPECT_THROW(Clearance(bad_clearance, Format::ANY), std::exception);
 }

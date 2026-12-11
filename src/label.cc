@@ -387,6 +387,18 @@ void Label::parse_xml_nato(std::string const & label) {
 		auto tagname_a = tag->first_attribute("TagName");
 		if (!tagname_a) throw label_error("Category without TagName");
 		auto tagSet = m_policy->tagSetLookupByName(tagname_a->value());
+		// The base schema technically permits IntegerValue/BitStringValue
+		// as Category children (a substitution-group artifact), but the
+		// spec text says only GenericValue is valid; previously these were
+		// silently ignored since this loop only ever looked for
+		// GenericValue siblings. Diagnose them explicitly instead (see
+		// 4774-analysis.md section 3.8).
+		if (tag->first_node("IntegerValue")) {
+			throw label_error("Category contains disallowed IntegerValue");
+		}
+		if (tag->first_node("BitStringValue")) {
+			throw label_error("Category contains disallowed BitStringValue");
+		}
 		for (auto valtag = tag->first_node("GenericValue"); valtag; valtag = valtag->next_sibling("GenericValue")) {
 			auto cat = tagSet->categoryLookup(type, valtag->value());
 			addCategory(cat);
