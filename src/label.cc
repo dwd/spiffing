@@ -38,9 +38,25 @@ SOFTWARE.
 #include <rapidxml.hpp>
 #include <rapidxml_print.hpp>
 #include <sstream>
+#include <ctime>
 #include <spiffing/exceptions.h>
 
 using namespace Spiffing;
+
+namespace {
+	// Produce a UTC ISO-8601 timestamp (e.g. "2026-12-11T13:37:00Z") suitable
+	// for CreationDateTime/ReviewDateTime, used when write_xml_nato() needs to
+	// emit one of these ADatP-4774-required elements but the caller never set
+	// one explicitly.
+	std::string nato_current_date_time() {
+		std::time_t now = std::time(nullptr);
+		std::tm utc{};
+		gmtime_r(&now, &utc);
+		char buf[32];
+		std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &utc);
+		return std::string(buf);
+	}
+}
 
 Label::Label(std::string const & label, Format fmt) : m_policy(), m_class(0) {
 	parse(label, fmt);
@@ -328,6 +344,20 @@ void Label::parse_xml_nato(std::string const & label) {
 	if (securityClassification) {
 		m_class = m_policy->classificationLookup(securityClassification->value());
 	}
+	// ADatP-4774 confidentiality metadata (see Spiffing::Label header for the
+	// limitations of this support, e.g. no SuccessionHandling).
+	if (auto creation = info->first_node("CreationDateTime")) {
+		m_creation_date_time = creation->value();
+	}
+	if (auto review = info->first_node("ReviewDateTime")) {
+		m_review_date_time = review->value();
+	}
+	if (auto originator = info->first_node("OriginatorID")) {
+		m_originator_id = originator->value();
+	}
+	if (auto privacy = info->first_node("PrivacyMark")) {
+		m_privacy_mark = privacy->value();
+	}
 	// Find tagsets.
 	for (auto tag = info->first_node("Category"); tag; tag = tag->next_sibling("Category")) {
 		auto typeattr = tag->first_attribute("Type");
@@ -424,6 +454,29 @@ void Label::write_xml_nato(std::string & output) const {
 	auto classn = doc.allocate_node(node_element, "Classification");
 	classn->value(m_class->name());
 	root->append_node(classn);
+	// ADatP-4774 confidentiality metadata. CreationDateTime and PrivacyMark
+	// are mandatory per the spec, so if the caller never set them we fabricate
+	// values here (a current timestamp, and an empty PrivacyMark) rather than
+	// omit the elements. ReviewDateTime is only optional if SuccessionHandling
+	// is present, which this library does not support, so we always emit it
+	// too, defaulting to the creation time when unset. OriginatorID is only
+	// strongly recommended, so it is omitted unless the caller set it.
+	auto creation = doc.allocate_node(node_element, "CreationDateTime");
+	std::string creationValue = m_creation_date_time.empty() ? nato_current_date_time() : m_creation_date_time;
+	creation->value(doc.allocate_string(creationValue.c_str()));
+	root->append_node(creation);
+	auto review = doc.allocate_node(node_element, "ReviewDateTime");
+	std::string reviewValue = m_review_date_time.empty() ? creationValue : m_review_date_time;
+	review->value(doc.allocate_string(reviewValue.c_str()));
+	root->append_node(review);
+	if (!m_originator_id.empty()) {
+		auto originator = doc.allocate_node(node_element, "OriginatorID");
+		originator->value(doc.allocate_string(m_originator_id.c_str()));
+		root->append_node(originator);
+	}
+	auto privacy = doc.allocate_node(node_element, "PrivacyMark");
+	privacy->value(doc.allocate_string(m_privacy_mark.c_str()));
+	root->append_node(privacy);
 	// Category Encoding
 	std::string tagset_id;
 	TagType tagType = TagType::informative; // Dummy

@@ -48,6 +48,35 @@ namespace Spiffing {
 		std::string const & policy_id() const {
 			return m_policy_id;
 		}
+		// ADatP-4774 confidentiality metadata. These are only read/written by the
+		// NATO (ADatP-4774) XML format (parse_xml_nato/write_xml_nato); other
+		// formats (debug XML, BER/DER) neither read nor write them, so a
+		// clearance round-tripped through those formats will silently lose this
+		// metadata.
+		std::string const & creationDateTime() const {
+			return m_creation_date_time;
+		}
+		std::string const & reviewDateTime() const {
+			return m_review_date_time;
+		}
+		std::string const & originatorID() const {
+			return m_originator_id;
+		}
+		std::string const & privacyMark() const {
+			return m_privacy_mark;
+		}
+		void setCreationDateTime(std::string const & v) {
+			m_creation_date_time = v;
+		}
+		void setReviewDateTime(std::string const & v) {
+			m_review_date_time = v;
+		}
+		void setOriginatorID(std::string const & v) {
+			m_originator_id = v;
+		}
+		void setPrivacyMark(std::string const & v) {
+			m_privacy_mark = v;
+		}
 		std::set<CategoryRef> const & categories() const {
 			return m_cats;
 		}
@@ -71,6 +100,10 @@ namespace Spiffing {
 		std::string m_policy_id;
 		std::set<lacv_t> m_classList;
 		std::set<CategoryRef> m_cats;
+		std::string m_creation_date_time;
+		std::string m_review_date_time;
+		std::string m_originator_id;
+		std::string m_privacy_mark;
 	};
 }
 

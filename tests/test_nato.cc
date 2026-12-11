@@ -116,6 +116,66 @@ TEST_F(NatoLabelTest, RoundTripsThroughWriteXmlNato) {
 	EXPECT_TRUE(reparsed.hasCategory(nato));
 }
 
+TEST_F(NatoLabelTest, ParsesConfidentialityMetadata) {
+	static const char * nato_label = R"(<originatorConfidentialityLabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
+<ConfidentialityInformation>
+<PolicyIdentifier URI="urn:oid:1.3.26.1.3.1">NATO</PolicyIdentifier>
+<Classification>UNCLASSIFIED</Classification>
+<CreationDateTime>2025-01-02T03:04:05Z</CreationDateTime>
+<ReviewDateTime>2026-01-02T03:04:05Z</ReviewDateTime>
+<OriginatorID>CN=Test Originator</OriginatorID>
+<PrivacyMark>UK EYES ONLY</PrivacyMark>
+</ConfidentialityInformation>
+</originatorConfidentialityLabel>)";
+
+	Label label(nato_label, Format::ANY);
+	EXPECT_EQ(label.creationDateTime(), "2025-01-02T03:04:05Z");
+	EXPECT_EQ(label.reviewDateTime(), "2026-01-02T03:04:05Z");
+	EXPECT_EQ(label.originatorID(), "CN=Test Originator");
+	EXPECT_EQ(label.privacyMark(), "UK EYES ONLY");
+}
+
+TEST_F(NatoLabelTest, WritesConfidentialityMetadataWhenSet) {
+	auto cls = m_spif->classificationLookup(1); // UNCLASSIFIED
+	Label label(m_spif, cls->lacv());
+	label.setCreationDateTime("2025-01-02T03:04:05Z");
+	label.setReviewDateTime("2026-01-02T03:04:05Z");
+	label.setOriginatorID("CN=Test Originator");
+	label.setPrivacyMark("UK EYES ONLY");
+
+	std::string output;
+	label.write(Format::NATO, output);
+
+	Label reparsed(output, Format::ANY);
+	EXPECT_EQ(reparsed.creationDateTime(), "2025-01-02T03:04:05Z");
+	EXPECT_EQ(reparsed.reviewDateTime(), "2026-01-02T03:04:05Z");
+	EXPECT_EQ(reparsed.originatorID(), "CN=Test Originator");
+	EXPECT_EQ(reparsed.privacyMark(), "UK EYES ONLY");
+}
+
+TEST_F(NatoLabelTest, FabricatesRequiredMetadataWhenUnset) {
+	// CreationDateTime and PrivacyMark are mandatory per ADatP-4774, and
+	// ReviewDateTime is mandatory here since SuccessionHandling is not
+	// supported, so write_xml_nato() must always emit all three even if the
+	// caller never set them, while OriginatorID (merely recommended) is
+	// omitted.
+	auto cls = m_spif->classificationLookup(1); // UNCLASSIFIED
+	Label label(m_spif, cls->lacv());
+
+	std::string output;
+	label.write(Format::NATO, output);
+	EXPECT_NE(output.find("<CreationDateTime"), std::string::npos);
+	EXPECT_NE(output.find("<ReviewDateTime"), std::string::npos);
+	EXPECT_NE(output.find("<PrivacyMark"), std::string::npos);
+	EXPECT_EQ(output.find("<OriginatorID"), std::string::npos);
+
+	Label reparsed(output, Format::ANY);
+	EXPECT_FALSE(reparsed.creationDateTime().empty());
+	EXPECT_FALSE(reparsed.reviewDateTime().empty());
+	EXPECT_TRUE(reparsed.privacyMark().empty());
+	EXPECT_TRUE(reparsed.originatorID().empty());
+}
+
 TEST_F(NatoLabelTest, RejectsWrongRootElement) {
 	static const char * bad_label = R"(<notALabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
 <ConfidentialityInformation>
@@ -171,4 +231,25 @@ TEST_F(NatoClearanceTest, RoundTripsThroughWriteXmlNato) {
 
 	Clearance reparsed(output, Format::ANY);
 	EXPECT_TRUE(reparsed.hasCategory(nato));
+}
+
+TEST_F(NatoClearanceTest, ParsesAndRoundTripsConfidentialityMetadata) {
+	Clearance clearance(m_spif);
+	clearance.addClassification(1); // UNCLASSIFIED
+	clearance.setCreationDateTime("2025-01-02T03:04:05Z");
+	clearance.setOriginatorID("CN=Test Originator");
+	clearance.setPrivacyMark("UK EYES ONLY");
+
+	std::string output;
+	clearance.write(Format::NATO, output);
+	EXPECT_NE(output.find("<CreationDateTime"), std::string::npos);
+	EXPECT_NE(output.find("<ReviewDateTime"), std::string::npos);
+	EXPECT_NE(output.find("<OriginatorID"), std::string::npos);
+	EXPECT_NE(output.find("<PrivacyMark"), std::string::npos);
+
+	Clearance reparsed(output, Format::ANY);
+	EXPECT_EQ(reparsed.creationDateTime(), "2025-01-02T03:04:05Z");
+	EXPECT_FALSE(reparsed.reviewDateTime().empty()); // fabricated from creation time
+	EXPECT_EQ(reparsed.originatorID(), "CN=Test Originator");
+	EXPECT_EQ(reparsed.privacyMark(), "UK EYES ONLY");
 }
