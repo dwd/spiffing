@@ -1,9 +1,11 @@
 EXECUTOR?=
 
 INPUTS=$(wildcard food-label*.xml) $(wildcard food-clearance*.xml)
-NATO_INPUTS=$(wildcard nato-clearance*.nato)
+NATO_LABEL_INPUTS=$(wildcard nato-4774-17-*.nato)
+NATO_CLEARANCE_INPUTS=$(wildcard nato-clearance*.nato)
 OUTPUTS=$(INPUTS:%.xml=%-nato-out2.ber) $(INPUTS:%.xml=%-nato-out2.nato) $(INPUTS:%.xml=%-missi-out2.ber)
-OUTPUTS+= $(NATO_INPUTS:%.nato=%-nato-out2.ber)
+OUTPUTS+= $(NATO_LABEL_INPUTS:%.nato=%-nato-out2.ber)
+OUTPUTS+= $(NATO_CLEARANCE_INPUTS:%.nato=%-nato-out2.ber)
 
 BUILDDIR?=../
 
@@ -52,6 +54,14 @@ nato-clearance-%-nato-out2.ber: nato-clearance-%.nato
 	$(EXECUTOR) $(BUILDDIR)transpifferizer -p nato-4774-policy.xml -c $*-nato-out.ber $*-nato-out.xml
 	$(EXECUTOR) $(BUILDDIR)transpifferizer -p nato-4774-policy.xml -c $*-nato-out.xml $*-nato-out.nato
 	$(EXECUTOR) $(BUILDDIR)transpifferizer -p nato-4774-policy.xml -c $*-nato-out.nato $@
+	diff $@ $*-nato-out.ber
+	rm $*-nato-out.nato $*-nato-out.ber $*-nato-out.xml
+
+nato-4774-17-%-nato-out2.ber: nato-4774-17-%.nato
+	$(EXECUTOR) $(BUILDDIR)transpifferizer -p nato-4774-policy.xml $< $*-nato-out.ber
+	$(EXECUTOR) $(BUILDDIR)transpifferizer -p nato-4774-policy.xml $*-nato-out.ber $*-nato-out.xml
+	$(EXECUTOR) $(BUILDDIR)transpifferizer -p nato-4774-policy.xml $*-nato-out.xml $*-nato-out.nato
+	$(EXECUTOR) $(BUILDDIR)transpifferizer -p nato-4774-policy.xml $*-nato-out.nato $@
 	diff $@ $*-nato-out.ber
 	rm $*-nato-out.nato $*-nato-out.ber $*-nato-out.xml
 

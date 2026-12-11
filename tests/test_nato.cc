@@ -1,0 +1,174 @@
+/***
+
+Copyright 2026 Dave Cridland
+Copyright 2026 Surevine Ltd
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+***/
+
+// Tests for the ADatP-4774 ("NATO") XML label and clearance support in
+// label.cc / clearance.cc. Prior to this file, parse_xml_nato / write_xml_nato
+// and ConfidentialityClearance were entirely untested (see 4774-analysis.md
+// section 3.6).
+
+#include <gtest/gtest.h>
+#include <spiffing/spif.h>
+#include <spiffing/spiffing.h>
+#include <spiffing/label.h>
+#include <spiffing/clearance.h>
+#include <spiffing/classification.h>
+#include <spiffing/tagset.h>
+#include <spiffing/tag.h>
+#include <spiffing/category.h>
+#include <sstream>
+
+using namespace Spiffing;
+
+// A small, self-contained stand-in for test-data/nato-4774-policy.xml,
+// exercising the same tag types (permissive Context, informative
+// Administrative) used by the real NATO SPIF.
+static const char * nato_like_spif_xml = R"(<SPIF>
+	<securityPolicyId name="NATO" id="1.3.26.1.3.1"/>
+	<securityClassifications>
+		<securityClassification name="UNCLASSIFIED" lacv="1" hierarchy="1"/>
+		<securityClassification name="RESTRICTED" lacv="2" hierarchy="2"/>
+	</securityClassifications>
+	<securityCategoryTagSets>
+		<securityCategoryTagSet name="Context" id="1.3.26.1.4.4">
+			<securityCategoryTag name="Context" tagType="permissive">
+				<tagCategory name="NATO" lacv="1001"/>
+				<tagCategory name="Releasable" lacv="10000"/>
+			</securityCategoryTag>
+		</securityCategoryTagSet>
+		<securityCategoryTagSet name="Administrative" id="1.3.26.1.4.3">
+			<securityCategoryTag name="Administrative" tagType="tagType7" tag7Encoding="bitSetAttributes" singleSelection="false">
+				<tagCategory name="STAFF" lacv="2"/>
+			</securityCategoryTag>
+		</securityCategoryTagSet>
+	</securityCategoryTagSets>
+</SPIF>)";
+
+class NatoLabelTest : public ::testing::Test {
+protected:
+	void SetUp() override {
+		std::istringstream in(nato_like_spif_xml);
+		m_spif = m_site.load(in);
+	}
+	Site m_site;
+	std::shared_ptr<Spif> m_spif;
+};
+
+TEST_F(NatoLabelTest, ParsesOriginatorConfidentialityLabel) {
+	static const char * nato_label = R"(<originatorConfidentialityLabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
+<ConfidentialityInformation>
+<PolicyIdentifier URI="urn:oid:1.3.26.1.3.1">NATO</PolicyIdentifier>
+<Classification>UNCLASSIFIED</Classification>
+<Category TagName="Context" Type="PERMISSIVE">
+<GenericValue>NATO</GenericValue>
+<GenericValue>Releasable</GenericValue>
+</Category>
+</ConfidentialityInformation>
+</originatorConfidentialityLabel>)";
+
+	Label label(nato_label, Format::ANY);
+	EXPECT_EQ(label.policy_id(), "1.3.26.1.3.1");
+	EXPECT_EQ(label.classification().name(), "UNCLASSIFIED");
+	EXPECT_EQ(label.categories().size(), 2u);
+
+	auto tagSet = m_spif->tagSetLookupByName("Context");
+	auto nato = tagSet->categoryLookup(TagType::permissive, "NATO");
+	auto releasable = tagSet->categoryLookup(TagType::permissive, "Releasable");
+	EXPECT_TRUE(label.hasCategory(nato));
+	EXPECT_TRUE(label.hasCategory(releasable));
+}
+
+TEST_F(NatoLabelTest, RoundTripsThroughWriteXmlNato) {
+	auto cls = m_spif->classificationLookup(1); // UNCLASSIFIED
+	auto tagSet = m_spif->tagSetLookupByName("Context");
+	auto nato = tagSet->categoryLookup(TagType::permissive, "NATO");
+
+	Label label(m_spif, cls->lacv());
+	label.addCategory(nato);
+
+	std::string output;
+	label.write(Format::NATO, output);
+	EXPECT_NE(output.find("originatorConfidentialityLabel"), std::string::npos);
+
+	Label reparsed(output, Format::ANY);
+	EXPECT_EQ(reparsed.classification().name(), "UNCLASSIFIED");
+	EXPECT_TRUE(reparsed.hasCategory(nato));
+}
+
+TEST_F(NatoLabelTest, RejectsWrongRootElement) {
+	static const char * bad_label = R"(<notALabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
+<ConfidentialityInformation>
+<PolicyIdentifier URI="urn:oid:1.3.26.1.3.1">NATO</PolicyIdentifier>
+<Classification>UNCLASSIFIED</Classification>
+</ConfidentialityInformation>
+</notALabel>)";
+	EXPECT_THROW(Label(bad_label, Format::ANY), std::exception);
+}
+
+class NatoClearanceTest : public ::testing::Test {
+protected:
+	void SetUp() override {
+		std::istringstream in(nato_like_spif_xml);
+		m_spif = m_site.load(in);
+	}
+	Site m_site;
+	std::shared_ptr<Spif> m_spif;
+};
+
+TEST_F(NatoClearanceTest, ParsesConfidentialityClearance) {
+	static const char * nato_clearance = R"(<ConfidentialityClearance xmlns="urn:nato:stanag:4774:confidentialityclearance:1:0">
+<PolicyIdentifier xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0" URI="urn:oid:1.3.26.1.3.1">NATO</PolicyIdentifier>
+<ClassificationList>
+<Classification xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">UNCLASSIFIED</Classification>
+<Classification xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">RESTRICTED</Classification>
+</ClassificationList>
+<Category xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0" Type="PERMISSIVE" TagName="Context">
+<GenericValue>NATO</GenericValue>
+</Category>
+</ConfidentialityClearance>)";
+
+	Clearance clearance(nato_clearance, Format::ANY);
+	EXPECT_EQ(clearance.policy_id(), "1.3.26.1.3.1");
+
+	auto tagSet = m_spif->tagSetLookupByName("Context");
+	auto nato = tagSet->categoryLookup(TagType::permissive, "NATO");
+	EXPECT_TRUE(clearance.hasCategory(nato));
+}
+
+TEST_F(NatoClearanceTest, RoundTripsThroughWriteXmlNato) {
+	auto tagSet = m_spif->tagSetLookupByName("Context");
+	auto nato = tagSet->categoryLookup(TagType::permissive, "NATO");
+
+	Clearance clearance(m_spif);
+	clearance.addClassification(1); // UNCLASSIFIED
+	clearance.addClassification(2); // RESTRICTED
+	clearance.addCategory(nato);
+
+	std::string output;
+	clearance.write(Format::NATO, output);
+	EXPECT_NE(output.find("ConfidentialityClearance"), std::string::npos);
+
+	Clearance reparsed(output, Format::ANY);
+	EXPECT_TRUE(reparsed.hasCategory(nato));
+}
