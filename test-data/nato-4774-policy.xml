@@ -1728,6 +1728,21 @@
         </spif:markingQualifier>
       </spif:securityCategoryTag>
     </spif:securityCategoryTagSet>
+    <!-- Added per 4774-analysis.md section 3.5: 4774.2 and the SPIF value-
+         domain annex define a free-form "Limited" informative category
+         (OID 1.3.26.1.4.6) in addition to "Administrative", but this
+         fixture never defined it. Modelled identically to Administrative
+         (tagType7/bitSetAttributes, i.e. TagType::informative). -->
+    <spif:securityCategoryTagSet name="Limited" id="1.3.26.1.4.6">
+      <spif:securityCategoryTag name="Limited" tagType="tagType7" tag7Encoding="bitSetAttributes" singleSelection="false">
+        <spif:tagCategory name="EXERCISE" lacv="1"/>
+        <spif:tagCategory name="PLANNING" lacv="2"/>
+        <spif:markingQualifier markingCode="pageTop">
+          <spif:qualifier markingQualifier=" " qualifierCode="separator"/>
+          <spif:qualifier markingQualifier="- " qualifierCode="prefix"/>
+        </spif:markingQualifier>
+      </spif:securityCategoryTag>
+    </spif:securityCategoryTagSet>
     <spif:securityCategoryTagSet name="Context" id="1.3.26.1.4.4">
       <spif:securityCategoryTag name="Context" tagType="permissive" >
         <spif:tagCategory name="NATO" lacv="1001">

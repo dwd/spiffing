@@ -39,9 +39,12 @@ SOFTWARE.
 
 #include <gtest/gtest.h>
 #include <spiffing/spif.h>
+#include <spiffing/spiffing.h>
 #include <spiffing/tagset.h>
 #include <spiffing/tag.h>
 #include <spiffing/category.h>
+#include <spiffing/label.h>
+#include <sstream>
 #include <fstream>
 
 using namespace Spiffing;
@@ -120,4 +123,50 @@ TEST_F(NatoPolicyTest, AdministrativeTagSetResolves) {
 	EXPECT_EQ(ts->id(), "1.3.26.1.4.3");
 	auto staff = ts->categoryLookup(TagType::informative, "STAFF");
 	EXPECT_EQ(staff->name(), "STAFF");
+}
+
+TEST_F(NatoPolicyTest, LimitedTagSetResolves) {
+	// OID 1.3.26.1.4.6 (see 4774-analysis.md section 3.5). This tag set did
+	// not exist in the fixture at all prior to this change - added alongside
+	// this test, modelled identically to Administrative (tagType7/
+	// bitSetAttributes, i.e. TagType::informative).
+	auto ts = m_spif->tagSetLookupByName("Limited");
+	ASSERT_NE(ts, nullptr);
+	EXPECT_EQ(ts->id(), "1.3.26.1.4.6");
+	auto exercise = ts->categoryLookup(TagType::informative, "EXERCISE");
+	EXPECT_EQ(exercise->name(), "EXERCISE");
+}
+
+// Exercises the Limited tag set end-to-end through a NATO XML label, using
+// the real reference SPIF (rather than the small inline stand-in used by
+// NatoLabelTest in test_nato.cc), to confirm Limited works through
+// Label::parse_xml_nato/write_xml_nato, not merely through the generic SPIF
+// category machinery tested above.
+class NatoPolicyLimitedLabelTest : public ::testing::Test {
+protected:
+	void SetUp() override {
+		std::string xml = readFile("test-data/nato-4774-policy.xml");
+		std::istringstream in(xml);
+		m_spif = m_site.load(in);
+	}
+	Site m_site;
+	std::shared_ptr<Spif> m_spif;
+};
+
+TEST_F(NatoPolicyLimitedLabelTest, RoundTripsLabelWithLimitedCategory) {
+	auto cls = m_spif->classificationLookup("UNCLASSIFIED");
+	auto tagSet = m_spif->tagSetLookupByName("Limited");
+	auto exercise = tagSet->categoryLookup(TagType::informative, "EXERCISE");
+
+	Label label(m_spif, cls->lacv());
+	label.addCategory(exercise);
+
+	std::string output;
+	label.write(Format::NATO, output);
+	EXPECT_NE(output.find(R"(TagName="Limited")"), std::string::npos);
+	EXPECT_NE(output.find(R"(URI="urn:oid:1.3.26.1.4.6")"), std::string::npos);
+
+	Label reparsed(output, Format::ANY);
+	EXPECT_EQ(reparsed.classification().name(), "UNCLASSIFIED");
+	EXPECT_TRUE(reparsed.hasCategory(exercise));
 }
