@@ -286,7 +286,7 @@ namespace {
 	}
 
 	template<typename T>
-	void parseExcludedClass(rapidxml::xml_node<>::ptr node, T & t, std::map<std::string,std::shared_ptr<Classification>> const & classNames) {
+	void parseExcludedClass(rapidxml::xml_node<>::ptr node, T & t, std::map<std::string,std::shared_ptr<Classification>,CaseInsensitiveLess> const & classNames) {
 		for (auto excClass = node->first_node("excludedClass"); excClass; excClass = excClass->next_sibling("excludedClass")) {
 			if (excClass->value().empty()) throw spif_syntax_error("Empty excludedClass element");
 			std::string className{excClass->value()};
@@ -361,7 +361,7 @@ namespace {
 
 	std::shared_ptr<TagSet> parseTagSet(rapidxml::xml_node<>::ptr tagSet,
 										size_t & ordinal,
-										std::map<std::string, std::shared_ptr<Classification>> const & classNames,
+ 									std::map<std::string, std::shared_ptr<Classification>,CaseInsensitiveLess> const & classNames,
 										std::map<std::string,std::string> const & policies) {
 		auto id_a = tagSet->first_attribute("id");
 		auto name_a = tagSet->first_attribute("name");

@@ -192,6 +192,30 @@ TEST_F(NatoLabelTest, WritesCategoryUri) {
 	EXPECT_NE(output.find(R"(URI="urn:oid:1.3.26.1.4.4")"), std::string::npos);
 }
 
+TEST_F(NatoLabelTest, LookupsAreCaseInsensitive) {
+	// The base security-label specification requires policy/classification/
+	// category tag and value names to be compared case-insensitively (see
+	// 4774-analysis.md section 3.3). Spif::classificationLookup and
+	// TagSet::categoryLookup used to be exact-match (case-sensitive) via a
+	// plain std::map<std::string,...>; verify that differently-cased lookups
+	// now resolve to the same entries as the canonical casing.
+	auto canonicalCls = m_spif->classificationLookup("UNCLASSIFIED");
+	auto lowerCls = m_spif->classificationLookup("unclassified");
+	auto mixedCls = m_spif->classificationLookup("UnClassified");
+	EXPECT_EQ(canonicalCls, lowerCls);
+	EXPECT_EQ(canonicalCls, mixedCls);
+
+	auto tagSet = m_spif->tagSetLookupByName("Context");
+	auto canonicalCat = tagSet->categoryLookup(TagType::permissive, "NATO");
+	auto lowerCat = tagSet->categoryLookup(TagType::permissive, "nato");
+	auto mixedCat = tagSet->categoryLookup(TagType::permissive, "NaTo");
+	EXPECT_EQ(canonicalCat, lowerCat);
+	EXPECT_EQ(canonicalCat, mixedCat);
+
+	EXPECT_THROW((void)m_spif->classificationLookup("no-such-classification"), std::exception);
+	EXPECT_THROW(tagSet->categoryLookup(TagType::permissive, "no-such-category"), std::exception);
+}
+
 TEST_F(NatoLabelTest, RejectsWrongRootElement) {
 	static const char * bad_label = R"(<notALabel xmlns="urn:nato:stanag:4774:confidentialitymetadatalabel:1:0">
 <ConfidentialityInformation>

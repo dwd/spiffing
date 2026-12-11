@@ -176,7 +176,7 @@ namespace Spiffing {
 		std::string m_privilegeId; /* category syntax used in ASN clearances */
 		std::string m_rbacId;      /* category syntax used in ASN labels */
 		std::map<lacv_t,std::shared_ptr<Classification>> m_classifications;
-		std::map<std::string,std::shared_ptr<Classification>> m_classnames;
+		std::map<std::string,std::shared_ptr<Classification>,CaseInsensitiveLess> m_classnames;
 		std::map<std::string /* OID */, std::shared_ptr<TagSet>> m_tagSets;
 		std::map<std::string /* Name */, std::shared_ptr<TagSet>> m_tagSetsByName;
 		std::map<std::string /* Name */, std::string /* OID */> m_equivPolicies;

@@ -26,8 +26,31 @@ SOFTWARE.
 #ifndef SPIFFING_CONST_H
 #define SPIFFING_CONST_H
 #include <string>
+#include <string_view>
+#include <cctype>
+#include <algorithm>
+#include <utility>
 
 namespace Spiffing {
+	// The base security-label specification requires policy, classification
+	// and category tag/value names to be compared case-insensitively. This
+	// comparator is used as the ordering (and hence lookup equivalence) for
+	// std::map keys holding such names, e.g. Spif::m_classnames and
+	// TagSet::m_catnames, so that e.g. "UNCLASSIFIED" and "Unclassified"
+	// resolve to the same entry. It is ASCII-only, which matches the ASCII
+	// value domains used by every supported policy format.
+	struct CaseInsensitiveLess {
+		static int to_lower(unsigned char c) {
+			return std::tolower(c);
+		}
+		bool operator()(std::string const & a, std::string const & b) const {
+			return std::lexicographical_compare(
+					a.begin(), a.end(), b.begin(), b.end(),
+					[](unsigned char l, unsigned char r) {
+						return to_lower(l) < to_lower(r);
+					});
+		}
+	};
 	enum class Format {
 		BER,		// X.841 syntax.
 		DER = BER,		// Equal to BER.
@@ -36,13 +59,22 @@ namespace Spiffing {
 		// MBM,		// ADaTP 4778 - Metadata Binding Mechanism
 		ANY			// Try to guess.
 	};
-  enum class TagType {
+ 	enum class TagType {
       restrictive,
       enumeratedPermissive,
       enumeratedRestrictive,
       permissive,
       informative
   };
+	// As CaseInsensitiveLess, but for the (TagType, name) keys used by
+	// TagSet::m_catnames (category tag names/values are also required to be
+	// compared case-insensitively).
+	struct CaseInsensitivePairLess {
+		bool operator()(std::pair<TagType, std::string> const & a, std::pair<TagType, std::string> const & b) const {
+			if (a.first != b.first) return a.first < b.first;
+			return CaseInsensitiveLess{}(a.second, b.second);
+		}
+	};
 	enum class InformativeEncoding {
 		notApplicable,
 		enumerated,

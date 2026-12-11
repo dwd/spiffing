@@ -79,7 +79,7 @@ namespace Spiffing {
         std::string m_name;
         std::map<std::string,std::shared_ptr<Tag>> m_tags;
         std::map<std::pair<TagType, Lacv>, std::shared_ptr<Category>> m_cats;
-        std::map<std::pair<TagType, std::string>, std::shared_ptr<Category>> m_catnames;
+        std::map<std::pair<TagType, std::string>, std::shared_ptr<Category>, CaseInsensitivePairLess> m_catnames;
         std::unique_ptr<Markings> m_markings;
     };
 }
